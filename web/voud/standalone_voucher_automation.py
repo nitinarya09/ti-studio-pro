@@ -2811,6 +2811,11 @@ def process_voucher(context, page, row_data, output_root, search_lock=None, pdf_
 
         save_voucher_metadata_and_manifest(output_root, folder, row_data, bill_meta)
 
+        # Track required-artifact failures so we skip broken files, STILL download the rest
+        # of the voucher (Party Details, Attachments, Sanction Orders, Paybill), and only
+        # gate SUCCESS.marker at the end.
+        critical_failures = []
+
         # 1. Download Show MPTC PDF (with HelpDesk error / spinner retry + Landscape M.P.T.C. 24 support)
         try:
             if stop_event and stop_event.is_set(): return False
@@ -2894,19 +2899,25 @@ def process_voucher(context, page, row_data, output_root, search_lock=None, pdf_
                     time.sleep(2.5 * mptc_attempt)
 
             if not mptc_saved_ok:
-                raise Exception(f"MPTC PDF validation failed after {max_mptc_attempts} attempts ({last_mptc_reason}).")
-            msg = "Saved Show_MPTC.pdf"
-            if log_cb: log_cb(msg, "success")
-            else: log_success(msg)
+                mptc_fail_msg = f"Show MPTC PDF validation failed after {max_mptc_attempts} attempts ({last_mptc_reason})"
+                critical_failures.append(mptc_fail_msg)
+                msg = f"⚠️ {mptc_fail_msg} — skipping MPTC and continuing to Party Details, Attachments, and Paybill."
+                if log_cb: log_cb(msg, "warning")
+                else: log_warning(msg)
+            else:
+                msg = "Saved Show_MPTC.pdf"
+                if log_cb: log_cb(msg, "success")
+                else: log_success(msg)
         except SessionExpiredError:
             raise
         except Exception as e:
             if is_context_session_expired(context, bill_page):
                 raise SessionExpiredError(f"Portal session expired during Show MPTC: {e}")
-            msg = f"Show MPTC PDF generation failed: {e}"
-            if log_cb: log_cb(msg, "error")
-            else: log_error(msg)
-            raise Exception(msg)
+            mptc_fail_msg = f"Show MPTC PDF generation failed: {e}"
+            critical_failures.append(mptc_fail_msg)
+            msg = f"⚠️ {mptc_fail_msg} — skipping MPTC and continuing to Party Details, Attachments, and Paybill."
+            if log_cb: log_cb(msg, "warning")
+            else: log_warning(msg)
             
         # 2. Download Party Details PDF
         try:
@@ -2923,6 +2934,11 @@ def process_voucher(context, page, row_data, output_root, search_lock=None, pdf_
             download.save_as(party_path)
             
             if not validate_downloaded_file(party_path):
+                try:
+                    if os.path.exists(party_path):
+                        os.remove(party_path)
+                except Exception:
+                    pass
                 raise Exception("Party Details validation failed.")
             compress_pdf_file(party_path)
             msg = f"Saved Party Details: {os.path.basename(party_path)}"
@@ -2933,10 +2949,11 @@ def process_voucher(context, page, row_data, output_root, search_lock=None, pdf_
         except Exception as e:
             if is_context_session_expired(context, bill_page):
                 raise SessionExpiredError(f"Portal session expired during Party Details download: {e}")
-            msg = f"Party Details PDF download failed: {e}"
-            if log_cb: log_cb(msg, "error")
-            else: log_error(msg)
-            raise Exception(msg)
+            party_fail_msg = f"Party Details PDF download failed: {e}"
+            critical_failures.append(party_fail_msg)
+            msg = f"⚠️ {party_fail_msg} — skipping Party Details and continuing to Attachments and Paybill."
+            if log_cb: log_cb(msg, "warning")
+            else: log_warning(msg)
             
         # 3. Download Attachments
         transient_artifact_failures = []
@@ -3123,9 +3140,12 @@ def process_voucher(context, page, row_data, output_root, search_lock=None, pdf_
                 else: log_warning(msg)
 
         # Verify all critical artifacts pass post-download content validation before writing SUCCESS.marker
+        # (Any other valid files — Party Details, Attachments, Sanction Orders, Paybill — remain saved on disk.)
         mptc_final = os.path.join(folder, "Show_MPTC.pdf")
-        if not validate_downloaded_file(mptc_final):
-            raise Exception("Cannot mark voucher complete: Show_MPTC.pdf missing or failed content validation.")
+        if not validate_downloaded_file(mptc_final) and not any("MPTC" in f for f in critical_failures):
+            critical_failures.append("Show_MPTC.pdf missing or failed content validation")
+        if critical_failures:
+            raise Exception(f"Cannot mark voucher complete (other files preserved): {'; '.join(critical_failures)}")
         if transient_artifact_failures:
             raise Exception(f"Cannot mark voucher complete due to transient IFMIS artifact errors: {'; '.join(transient_artifact_failures)}")
 

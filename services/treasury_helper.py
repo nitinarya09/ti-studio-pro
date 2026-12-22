@@ -243,12 +243,28 @@ class TreasuryResolver:
                         return code, cls.get_aliases(code)
 
         # 2. Extract from Voucher Number (e.g. '060/2013/012025-26/0001' or 'CHA/2210/05_2023/1234')
-        vch_col = next((norm_map[cand] for cand in ["voucherno", "vouchernumber", "vchno", "vchnumber", "voucher_no", "voucher_number"] if cand in norm_map), None)
-        if not vch_col:
-            vch_col = next((c for c in cols if "voucher" in str(c).lower() or "vch" in str(c).lower()), None)
+        # Prioritize structured voucher columns ahead of bare VOUCHER_NO so Detail View rows with both columns resolve treasury code accurately.
+        vch_cols = []
+        seen_vch_cols = set()
+        for cand in ["vouchernumber", "vchnumber", "vouchernumbers", "vchnumbers", "voucherno", "vchno"]:
+            if cand in norm_map and norm_map[cand] not in seen_vch_cols:
+                vch_cols.append(norm_map[cand])
+                seen_vch_cols.add(norm_map[cand])
+        for c in cols:
+            if c in seen_vch_cols:
+                continue
+            c_low = str(c).lower()
+            c_norm = c_low.replace(" ", "").replace("_", "").replace(".", "").replace("-", "")
+            if ("voucher" in c_low or "vch" in c_low) and not any(
+                bad in c_norm for bad in ("count", "date", "status", "type", "amount", "amt", "path", "folder", "flag", "mode", "desc", "remark", "head", "month", "year")
+            ):
+                vch_cols.append(c)
+                seen_vch_cols.add(c)
 
-        if vch_col:
+        for vch_col in vch_cols:
             vch_raw = str(row_data.get(vch_col, "")).strip()
+            if not vch_raw or vch_raw.lower() in ("none", "nan", "nat"):
+                continue
             if "/" in vch_raw:
                 parts = vch_raw.split("/")
                 if len(parts) >= 2 and parts[0].strip():

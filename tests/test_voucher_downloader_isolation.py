@@ -277,3 +277,89 @@ def test_parse_voucher_folder_name_with_trailing_amount():
     assert meta2["vch_unpad"] == "145", f"Expected '145', got {meta2['vch_unpad']}"
     assert meta2["treasury"] == "330"
     assert meta2["major_head"] == "8009"
+
+
+def test_detail_view_open_epay_folder_uses_structured_voucher_number_when_sr_differs():
+    """
+    REGRESSION TEST (Satna Flag 4 Detail View bug):
+    When vouchers are downloaded from Summary View with parallel workers, the folder serial
+    prefix reflects worker download order (e.g. 3_340_8443_072026-27_0058 and
+    4_340_8443_072026-27_0035), while Detail View assigns row SR 3 -> 0035 and SR 4 -> 0058.
+    Detail View rows contain BOTH VOUCHER_NO ('0058') AND VOUCHER_NUMBER
+    ('340/8443/072026-27/0058'). open_epay_folder must use the structured VOUCHER_NUMBER
+    and open the exact voucher folder — never failing and never opening the wrong pair voucher.
+    """
+    from services.export_service import VoucherFolderResolver
+    from services.treasury_helper import TreasuryResolver
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        sat_dir = os.path.join(tmpdir, "SAT")
+        d_0058 = os.path.join(sat_dir, "3_340_8443_072026-27_0058")
+        d_0035 = os.path.join(sat_dir, "4_340_8443_072026-27_0035")
+        os.makedirs(d_0058)
+        os.makedirs(d_0035)
+        with open(os.path.join(d_0058, "Tally_Tab1_BillDetails.pdf"), "w") as f:
+            f.write("0058")
+        with open(os.path.join(d_0035, "Tally_Tab1_BillDetails.pdf"), "w") as f:
+            f.write("0035")
+
+        api = DummyApi(tmpdir)
+        api._settings = {"current_treasury": "SAT"}
+        api._current_treasury = "SAT"
+        opened = []
+        epay_svc = EpayService(api)
+        epay_svc._get_active_treasury_search_dirs = lambda row=None: [sat_dir]
+        epay_svc._open_directory_in_os = lambda path: opened.append(path) or True
+
+        # Row 4 in Detail View has VOUCHER_NO before VOUCHER_NUMBER in dict insertion order
+        row_0058 = {
+            "VOUCHER_NO": "0058",
+            "VOUCHER_NUMBER": "340/8443/072026-27/0058",
+            "TREASURY": "340",
+            "MAJOR_HEAD": "8443",
+            "ACCOUNT_NUMBER": "1903949425155825",
+            "AMOUNT_PAID": "2096467",
+            "_fallback_sr": 4,
+        }
+        res_0058 = epay_svc.open_epay_folder(row_0058, fallback_sr=4)
+        assert res_0058.get("success") is True, res_0058
+        assert opened == [d_0058], f"Expected {d_0058}, got {opened}"
+
+        opened.clear()
+        row_0035 = {
+            "VOUCHER_NO": "0035",
+            "VOUCHER_NUMBER": "340/8443/072026-27/0035",
+            "TREASURY": "340",
+            "MAJOR_HEAD": "8443",
+            "ACCOUNT_NUMBER": "1903949425155825",
+            "AMOUNT_PAID": "2096467",
+            "_fallback_sr": 3,
+        }
+        res_0035 = epay_svc.open_epay_folder(row_0035, fallback_sr=3)
+        assert res_0035.get("success") is True, res_0035
+        assert opened == [d_0035], f"Expected {d_0035}, got {opened}"
+
+        # Bare VOUCHER_NO without structured VOUCHER_NUMBER must STILL NOT cross-match a different SR
+        opened.clear()
+        row_bare_only = {
+            "VOUCHER_NO": "0058",
+            "TREASURY": "340",
+            "MAJOR_HEAD": "8443",
+            "_fallback_sr": 4,
+        }
+        res_bare = epay_svc.open_epay_folder(row_bare_only, fallback_sr=4)
+        assert res_bare.get("success") is False, f"Bare VOUCHER_NO with wrong SR must stay isolated: {res_bare}"
+        assert opened == []
+
+        # VoucherFolderResolver (used by Excel export) must also resolve structured VOUCHER_NUMBER
+        resolver = VoucherFolderResolver([sat_dir], expected_treasury_code="340")
+        resolved_0058 = resolver.resolve(row_0058, fallback_sr=4)
+        assert resolved_0058 is not None and resolved_0058.get("found") is True, resolved_0058
+        assert os.path.basename(resolved_0058["path"]) == "3_340_8443_072026-27_0058"
+
+        # TreasuryResolver.extract_treasury_from_row must ignore bare VOUCHER_NO and read VOUCHER_NUMBER
+        tr_code, _ = TreasuryResolver.extract_treasury_from_row({
+            "VOUCHER_NO": "0058",
+            "VOUCHER_NUMBER": "340/8443/072026-27/0058",
+        })
+        assert tr_code == "340", f"Expected '340', got {tr_code!r}"

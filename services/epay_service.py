@@ -643,51 +643,77 @@ class EpayService:
             if sr_val.endswith(".0"):
                 sr_val = sr_val[:-2]
 
-            # Exclude voucher count / summary columns from matching as a voucher number
+            # Exclude voucher count / summary / non-identifier columns from matching as a voucher number
             ignore_vch_names = {
                 "distinctvouchers", "voucherscount", "totalvouchers", "vouchercount", 
-                "vchcount", "distinctvoucher", "count", "occurrences", "totalpayments"
+                "vchcount", "distinctvoucher", "count", "occurrences", "totalpayments",
+                "voucherdate", "vchdate", "voucherstatus", "vchstatus", "vouchertype",
+                "vchtype", "voucheramount", "vchamount", "voucheramt", "vchamt",
+                "voucherpath", "vchpath", "voucherfolder", "vchfolder", "voucherflag",
+                "vchflag", "vouchermode", "vchmode", "vouchermonth", "vchmonth",
+                "voucheryear", "vchyear"
             }
-            vch_col = next((norm_map[cand] for cand in ["voucherno", "vouchernumber", "vchno", "vchnumber", "voucher_no", "voucher_number"] if cand in norm_map and cand not in ignore_vch_names), None)
-            if not vch_col:
-                for c in columns:
-                    c_norm = c.lower().replace(" ", "").replace("_", "").replace(".", "").replace("-", "")
-                    if ("voucher" in c.lower() or "vch" in c.lower()) and c_norm not in ignore_vch_names:
-                        vch_col = c
-                        break
+            # Collect ALL voucher columns, prioritizing structured full-voucher columns (e.g. VOUCHER_NUMBER)
+            # ahead of bare voucher columns (e.g. VOUCHER_NO) so Detail View rows with both columns retain
+            # their full structured voucher identity (Treasury/MH/MMYYYY-YY/VchNo).
+            vch_cols = []
+            seen_cols = set()
+            for cand in ["vouchernumber", "vchnumber", "vouchernumbers", "vchnumbers", "voucherno", "vchno"]:
+                if cand in norm_map and cand not in ignore_vch_names:
+                    col_name = norm_map[cand]
+                    if col_name not in seen_cols:
+                        vch_cols.append(col_name)
+                        seen_cols.add(col_name)
+            for c in columns:
+                c_norm = c.lower().replace(" ", "").replace("_", "").replace(".", "").replace("-", "")
+                if c in seen_cols or c_norm in ignore_vch_names:
+                    continue
+                if ("voucher" in c.lower() or "vch" in c.lower()) and not any(
+                    bad in c_norm for bad in ("count", "date", "status", "type", "amount", "amt", "path", "folder", "flag", "mode", "desc", "remark", "head", "month", "year")
+                ):
+                    vch_cols.append(c)
+                    seen_cols.add(c)
 
-            # Collect candidate voucher identifiers
-            vch_candidates = []
-            if vch_col:
+            # Collect candidate voucher identifiers (structured composite IDs first, then bare tokens)
+            struct_candidates = []
+            bare_candidates = []
+            for vch_col in vch_cols:
                 vch_raw = str(row_data.get(vch_col, "")).strip()
-                if vch_raw:
-                    for item in vch_raw.split(","):
-                        item = item.strip()
-                        if not item:
-                            continue
-                        if "/" in item:
-                            clean_composite = "".join(c for c in item.replace("/", "_") if c.isalnum() or c in ("-", "_"))
-                            if clean_composite:
-                                vch_candidates.append(clean_composite)
-                            parts = item.split("/")
-                            if len(parts) >= 4:
-                                clean_item = "".join(c for c in parts[3].strip() if c.isalnum())
-                                if clean_item:
-                                    vch_candidates.append(clean_item)
-                                    vch_candidates.append(clean_item.lstrip("0") or "0")
-                                    try:
-                                        vch_candidates.append(f"{int(clean_item):04d}")
-                                    except Exception:
-                                        pass
-                        else:
-                            clean_item = "".join(c for c in item if c.isalnum() or c in ("-", "_"))
+                if not vch_raw or vch_raw.lower() in ("none", "nan", "nat"):
+                    continue
+                for item in vch_raw.split(","):
+                    item = item.strip()
+                    if not item or item.lower() in ("none", "nan", "nat"):
+                        continue
+                    if "/" in item or "\\" in item:
+                        norm_item = item.replace("\\", "/").replace("/", "_")
+                        clean_composite = "".join(c for c in norm_item if c.isalnum() or c in ("-", "_"))
+                        if clean_composite:
+                            struct_candidates.append(clean_composite)
+                        parts = item.replace("\\", "/").split("/")
+                        if len(parts) >= 4:
+                            clean_item = "".join(c for c in parts[3].strip() if c.isalnum())
                             if clean_item:
-                                vch_candidates.append(clean_item)
-                                vch_candidates.append(clean_item.lstrip("0") or "0")
+                                bare_candidates.append(clean_item)
+                                bare_candidates.append(clean_item.lstrip("0") or "0")
                                 try:
-                                    vch_candidates.append(f"{int(clean_item):04d}")
+                                    bare_candidates.append(f"{int(clean_item):04d}")
                                 except Exception:
                                     pass
+                    else:
+                        clean_item = "".join(c for c in item if c.isalnum() or c in ("-", "_"))
+                        if clean_item:
+                            if "_" in clean_item and len(clean_item.split("_")) >= 3:
+                                struct_candidates.append(clean_item)
+                            else:
+                                bare_candidates.append(clean_item)
+                                bare_candidates.append(clean_item.lstrip("0") or "0")
+                                try:
+                                    bare_candidates.append(f"{int(clean_item):04d}")
+                                except Exception:
+                                    pass
+
+            vch_candidates = struct_candidates + bare_candidates
 
             # Deduplicate candidates while preserving order
             seen_cands = set()

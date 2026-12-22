@@ -3197,11 +3197,29 @@ class VoucherFolderResolver:
         if sr_val.endswith(".0"):
             sr_val = sr_val[:-2]
 
-        # Voucher No
-        vch_col = next((norm_map[cand] for cand in ["voucherno", "vouchernumber", "vchno", "vchnumber", "voucher_no", "voucher_number"] if cand in norm_map), None)
-        if not vch_col:
-            vch_col = next((c for c in columns if "voucher" in c.lower() or "vch" in c.lower()), None)
-        vch_val = str(row_data.get(vch_col, "")).strip() if vch_col else ""
+        # Voucher No — prioritize structured full voucher columns (e.g. VOUCHER_NUMBER) ahead of bare VOUCHER_NO
+        vch_val = ""
+        vch_cols = []
+        seen_vch_cols = set()
+        for cand in ["vouchernumber", "vchnumber", "vouchernumbers", "vchnumbers", "voucherno", "vchno"]:
+            if cand in norm_map and norm_map[cand] not in seen_vch_cols:
+                vch_cols.append(norm_map[cand])
+                seen_vch_cols.add(norm_map[cand])
+        for c in columns:
+            if c in seen_vch_cols:
+                continue
+            c_norm = c.lower().replace(" ", "").replace("_", "").replace(".", "").replace("-", "")
+            if ("voucher" in c.lower() or "vch" in c.lower()) and not any(
+                bad in c_norm for bad in ("count", "date", "status", "type", "amount", "amt", "path", "folder", "flag", "mode", "desc", "remark", "head", "month", "year")
+            ):
+                vch_cols.append(c)
+                seen_vch_cols.add(c)
+        for vc in vch_cols:
+            raw_v = str(row_data.get(vc, "")).strip()
+            if raw_v and raw_v.lower() not in ("none", "nan", "nat"):
+                vch_val = raw_v
+                if "/" in raw_v or "\\" in raw_v or (raw_v.count("_") >= 2):
+                    break
         clean_vch = "".join(c for c in vch_val.replace("\\", "_").replace("/", "_") if c.isalnum() or c in (" ", "_", "-")).strip()
 
         # Voucher number unpadded token

@@ -372,9 +372,20 @@
         "min_payments": 2
     },
     "flag_4": {
-        "min_amount": 0.0,
-        "amount_deviation": 0.0,
-        "parallel_workers": 4
+        "min_amount": "",
+        "amount_deviation": 0,
+        "parallel_workers": 4,
+        "major_heads": [],
+        "bill_type": "WorkID",
+        "exclude_bill_types": "",
+        "treasury": "",
+        "year": "",
+        "month": "",
+        "min_filter_amount": "0",
+        "max_filter_amount": "0",
+        "filter_party_name": "",
+        "filter_voucher_no": "",
+        "filter_bill_type": ""
     },
     "flag_5": {
         "min_pay_bill": 0.0,

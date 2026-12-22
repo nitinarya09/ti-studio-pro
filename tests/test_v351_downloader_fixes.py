@@ -532,3 +532,170 @@ def test_epay_js_default_workers_is_balanced():
         src = f.read()
     assert '<option value="5" selected>' in src
     assert '<option value="20" selected>' not in src
+
+
+def test_mptc_failure_still_downloads_party_details_and_attachments(tmp_path, monkeypatch):
+    """
+    When Show_MPTC.pdf fails after all retries, process_voucher() must skip MPTC
+    and CONTINUE downloading Party Details PDF and Tab 2 attachments, keeping all
+    saved valid files on disk while withholding SUCCESS.marker.
+    """
+    out_root = tmp_path / "vouchers"
+    out_root.mkdir()
+    logs = []
+    calls = []
+
+    class FakeDownload:
+        def __init__(self, name):
+            self.suggested_filename = name
+        def save_as(self, path):
+            calls.append(f"save_as:{os.path.basename(path)}")
+            with open(path, "wb") as f:
+                f.write(b"%PDF-1.4\n" + b"X" * 3000)
+
+    class FakeCtxMgr:
+        def __init__(self, value=None, exc=None):
+            self.value = value
+            self.exc = exc
+        def __enter__(self):
+            if self.exc:
+                raise self.exc
+            return self
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    class FakeLocator:
+        def __init__(self, kind, items=None):
+            self.kind = kind
+            self._items = items or []
+        def count(self):
+            return len(self._items) if self._items else 1
+        @property
+        def first(self):
+            return self
+        def all(self):
+            return self._items
+        def click(self, timeout=None):
+            calls.append(f"click:{self.kind}")
+            if self.kind == "mptc":
+                raise RuntimeError("IFMIS MPTC timeout")
+        def wait_for(self, state=None, timeout=None):
+            return None
+
+    class FakeFrame:
+        def __init__(self, attach_links):
+            self._attach_links = attach_links
+        def locator(self, sel):
+            if "openDocumentOnClick" in sel and "openSnctionViewWindow" in sel:
+                return FakeLocator("both", self._attach_links)
+            if "openDocumentOnClick" in sel:
+                return FakeLocator("attach_links", self._attach_links)
+            if "openSnctionViewWindow" in sel:
+                return FakeLocator("sanction_links", [])
+            return FakeLocator("empty", [])
+
+    attach_link = FakeLocator("attach_0")
+    fake_frame = FakeFrame([attach_link])
+
+    class FakeBillPage:
+        frames = [fake_frame]
+        def is_closed(self):
+            return False
+        def close(self):
+            calls.append("bill_page.close")
+        def wait_for_load_state(self, *a, **kw):
+            pass
+        def expect_download(self, timeout=None):
+            return FakeCtxMgr(value=FakeDownload("Party_Details.pdf"))
+        def locator(self, sel):
+            return FakeLocator(sel, [])
+        def screenshot(self, path=None):
+            pass
+
+    class FakeMainPage:
+        def on(self, *a, **kw): pass
+        def remove_listener(self, *a, **kw): pass
+        def screenshot(self, path=None): pass
+        def locator(self, sel): return FakeLocator(sel, [])
+        def evaluate(self, *a, **kw): return None
+        def fill(self, *a, **kw): pass
+        def content(self): return "<html><body>results</body></html>"
+
+    class FakeContext:
+        def __init__(self, bill_page):
+            self.pages = [bill_page]
+        def expect_page(self, timeout=None):
+            return FakeCtxMgr(value=self.pages[0])
+
+    bill_page = FakeBillPage()
+    main_page = FakeMainPage()
+    ctx = FakeContext(bill_page)
+
+    monkeypatch.setattr(sva, "setup_page_dialog_bypass", lambda pg: ([None], lambda *a, **kw: None))
+    monkeypatch.setattr(sva, "resilient_goto", lambda *a, **kw: None)
+    monkeypatch.setattr(sva, "select_dropdown", lambda *a, **kw: True)
+    monkeypatch.setattr(sva, "search_voucher", lambda *a, **kw: True)
+    monkeypatch.setattr(sva, "is_session_expired", lambda *a, **kw: False)
+    monkeypatch.setattr(sva, "is_context_session_expired", lambda *a, **kw: False)
+    monkeypatch.setattr(sva, "resilient_wait_for", lambda *a, **kw: None)
+    monkeypatch.setattr(sva, "wait_for_ifmis_content_ready", lambda *a, **kw: "ok")
+    monkeypatch.setattr(sva, "verify_voucher_folder_complete", lambda *a, **kw: (False, "no_marker"))
+    monkeypatch.setattr(sva, "capture_bill_tab_pdf", lambda *a, **kw: False)
+    monkeypatch.setattr(sva, "scrape_ifmis_bill_metadata", lambda *a, **kw: {})
+    monkeypatch.setattr(sva, "save_voucher_metadata_and_manifest", lambda *a, **kw: None)
+    monkeypatch.setattr(sva, "validate_downloaded_file", lambda p: os.path.exists(p) and os.path.getsize(p) > 2000)
+    monkeypatch.setattr(sva, "compress_pdf_file", lambda p: None)
+    monkeypatch.setattr(sva.time, "sleep", lambda *a, **kw: None)
+
+    def fake_get_loc(pg, sel):
+        if "Show MPTC" in sel:
+            return FakeLocator("mptc")
+        if "Download Party Details PDF" in sel:
+            return FakeLocator("party")
+        if sel == "#tab2":
+            return FakeLocator("tab2")
+        if sel == "#tab1":
+            return FakeLocator("tab1")
+        return FakeLocator("other")
+
+    monkeypatch.setattr(sva, "get_locator_in_frames", fake_get_loc)
+    monkeypatch.setattr(sva, "extract_pdf_text", lambda *a, **kw: "attachments upload document name view")
+
+    def fake_capture_attachment(context, bp, frame, link, folder, idx, pdf_lock=None, timeout_ms=120000):
+        out_p = os.path.join(folder, f"attachment_{idx+1}.pdf")
+        with open(out_p, "wb") as f:
+            f.write(b"%PDF-1.4\n" + b"A" * 3000)
+        calls.append(f"attachment:{idx+1}")
+        return out_p
+
+    monkeypatch.setattr(sva, "capture_attachment_file", fake_capture_attachment)
+
+    row = {
+        "s_no": "1",
+        "mh": "2202",
+        "treasury": "340",
+        "voucher": "0099",
+        "voucher_raw": "340/2202/012025-26/0099",
+        "amount": "5000",
+        "month": "1",
+        "year": "2026",
+        "folder_name": "1_0099_5000",
+    }
+
+    ok = sva.process_voucher(
+        ctx, main_page, row, str(out_root),
+        download_paybills=False,
+        log_cb=lambda msg, lvl="info": logs.append((lvl, msg)),
+    )
+
+    assert ok is False, "Voucher must NOT be marked complete when Show_MPTC.pdf failed"
+    folders = [d for d in out_root.iterdir() if d.is_dir()]
+    assert len(folders) == 1
+    vf = folders[0]
+    assert not (vf / "Show_MPTC.pdf").exists()
+    assert not (vf / "SUCCESS.marker").exists()
+    assert (vf / "Party_Details.pdf").exists(), "Party Details PDF must STILL be downloaded after MPTC fails!"
+    assert (vf / "attachment_1.pdf").exists(), "Tab 2 attachment must STILL be downloaded after MPTC fails!"
+    assert any("skipping MPTC and continuing" in m for _, m in logs), logs
+    assert "attachment:1" in calls
+    assert "save_as:Party_Details.pdf" in calls
