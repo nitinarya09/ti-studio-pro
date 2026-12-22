@@ -1,56 +1,134 @@
-# TI Studio Pro
+<p align="center">
+  <img src="Icon.png" alt="TI Studio Pro Logo" width="96" height="96" />
+</p>
+
+<h1 align="center">TI Studio Pro</h1>
 
 <p align="center">
-  <strong>Automated Treasury Inspection, POL/ePay/Payroll Analysis & Voucher Audit Suite</strong>
+  <strong>Enterprise Treasury Inspection, Multi-Flag Fraud Analytics &amp; Audit Automation Platform</strong><br />
+  Automated POL, ePay, VLC &amp; Payroll Downloading • Vectorized DuckDB Audit Engines • Cross-Reconciliation • Voucher Automation
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v3.5.2-1d4ed8?style=flat-square" alt="Version" />
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/UI-pywebview%20%2B%20HTML%2FJS-0f766e?style=flat-square" alt="UI" />
-  <img src="https://img.shields.io/badge/Platform-Windows-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Platform" />
-  <img src="https://img.shields.io/badge/Repo-Private-6b7280?style=flat-square" alt="Private" />
+  <img src="https://img.shields.io/badge/Release-v3.5.2-1d4ed8?style=for-the-badge" alt="Version v3.5.2" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Engine-DuckDB%20%2B%20SQLite-fbbf24?style=for-the-badge&logo=duckdb&logoColor=black" alt="DuckDB" />
+  <img src="https://img.shields.io/badge/UI-pywebview%20%2B%20HTML%2FJS-0f766e?style=for-the-badge" alt="pywebview" />
+  <img src="https://img.shields.io/badge/Tests-64%20pytest%20suites-16a34a?style=for-the-badge&logo=pytest&logoColor=white" alt="pytest" />
+  <img src="https://img.shields.io/badge/Access-Private-6b7280?style=for-the-badge" alt="Private" />
+</p>
+
+<p align="center">
+  <b>190</b> Python Modules &nbsp;•&nbsp;
+  <b>23</b> Frontend JS Modules &nbsp;•&nbsp;
+  <b>64</b> Automated Test Suites &nbsp;•&nbsp;
+  <b>25+</b> POL / VLC / ePay Checks &nbsp;•&nbsp;
+  <b>17</b> Payroll Flags &amp; Use Cases
 </p>
 
 ---
 
 ## Overview
 
-**TI Studio Pro** is a desktop and LAN-accessible treasury inspection and audit automation platform. It combines automated data downloading, multi-flag anomaly detection, ePay/POL/Payroll analysis, voucher retrieval, and styled Excel reporting inside a unified **pywebview** + HTML/CSS/JS interface.
+**TI Studio Pro** is an end-to-end **Treasury Inspection & Forensic Audit Suite** built for high-volume government expenditure analysis. It unifies automated portal downloading (POL, ePay, Payroll, Vouchers), vectorized **DuckDB** and **SQLite** anomaly detection engines, cross-dataset reconciliation, **Indic (Hindi/English) name normalization**, privacy-aware reporting, and multi-treasury isolated workspaces inside a modern **pywebview** desktop shell that also serves office LAN and remote **Tailscale** clients.
 
 ---
 
-## Key Modules
+## System Architecture
 
-| Module | Directory | Description |
+```mermaid
+flowchart TB
+    subgraph UI["Presentation Layer (web/)"]
+        D["Desktop Shell (app.py / pywebview)"]
+        W["LAN & Tailscale Web Clients (server.py :8080)"]
+        V["Standalone Voucher Automation UI (web/voud/)"]
+    end
+
+    subgraph API["Bridge & Gateway Layer"]
+        B["Python ↔ JS Bridge (api.py)"]
+        GW["Core Gateway & Auth (core/, infrastructure/)"]
+        SEC["Security, Credential Vault & Privacy Masker"]
+    end
+
+    subgraph SVC["Service Orchestration (services/)"]
+        S1["POL & ePay Services"]
+        S2["Payroll & Downloader Services"]
+        S3["VLC & Cross-Audit Services"]
+        S4["Omni-Search, Export & Telemetry"]
+        S5["Workspace & Voucher Session Managers"]
+    end
+
+    subgraph ENG["Analytical & Audit Engines"]
+        E1["POL Analyser (Flags 1–34, DuckDB SIMD)"]
+        E2["VLC Analyser (Flags 18–20)"]
+        E3["PayRoll Analyser (Flags 1–6, UC1–UC10)"]
+        E4["Indic Name Normalizer & Duplicate Detector"]
+    end
+
+    subgraph DATA["Isolated Multi-Treasury Storage"]
+        DB["Per-Treasury SQLite / DuckDB Workspaces"]
+        EXP["Excel, CSV & Batch ZIP Exports"]
+    end
+
+    UI --> API --> SVC --> ENG --> DATA
+```
+
+---
+
+## Core Capabilities
+
+### 1. POL, ePay & VLC Audit Engines (`POL Analyser/`)
+High-speed analytical checks powered by vectorized **DuckDB SIMD** and SQLite pipelines, complete with custom rule injection (`custom_rules_manager.py`), configurable thresholds (`threshold_config.py`), and exclusion keyword filtering (`exclusion_helper.py`):
+
+| Check Group | Modules | Highlights |
 | :--- | :--- | :--- |
-| **POL Analyser** | `POL Analyser/` | Multi-flag treasury expenditure analysis, duplicate detection, custom rules, VLC checks, and ePay Flag 4 processing. |
-| **POL Downloader** | `POL Downloader/` | Automated portal data downloading and session handling helpers. |
-| **PayRoll Analyser** | `PayRoll Analyser/` | Payroll normalization, use-case checks (`UC1`–`UC10`), flag analysis, and export utilities. |
-| **Single Acc Multiple Bene** | `Single Acc Multiple Bene/` | Detects multiple beneficiaries sharing a single bank account. |
-| **Voucher Automation** | `web/voud/` | Standalone voucher download queue, session management, and isolation controls. |
-| **Core Services & API** | `services/`, `api.py`, `server.py` | Backend orchestration for ePay, POL, exports, treasury helpers, and voucher sessions. |
-| **Web License Portal** | `web_license_portal/` | License management and portal utilities. |
+| **Beneficiary & Account Clustering** | `flag_1.py` – `flag_7.py` | Single account / multiple beneficiary clustering, Pay Bill + FVC on same account, duplicate detection, and intelligent grouping. |
+| **High-Value & Frequency Anomalies** | `flag_8.py` – `flag_17.py` | TA Bill anomalies (`flag_8`), Medical Bill anomalies (`flag_9`), high-value single & cumulative Pay Bills (`flag_12`), multi-voucher same beneficiary group (`flag_17` DuckDB engine). |
+| **Seasonal & Fraud Pattern Detection** | `flag_21_march_rush.py`, `flag_23.py` | March Rush / year-end spending spike detection (`Flag 21`) and near-duplicate amount / numeric permutation fraud detection (`Check 23`). |
+| **ePay & Specialized Expenditure** | `epay_analyser_flag_4.py`, `flag_32.py`, `flag_33.py`, `flag_34.py` | ePay Flag 4 analysis, FVC labour/wages payments (`Check 32`), MH 2245 disaster relief / Aapda payments (`Check 33`), and VLC vs. POL amount reconciliation & treasury deduction audit (`Check 34`). |
+| **VLC Integration** | `vlc_flag_18.py` – `vlc_flag_20.py`, `vlc_logic.py` | Voucher-Level Classification enrichment and vectorized DuckDB SIMD checks. |
+
+> **Future Data-Mapping Roadmap:** Checks **32** & **33** are architected for full VLC-to-POL enrichment once `Detail_Head` / scheme-head mappings are bridged from VLC datasets.
+
+### 2. Payroll Audit Suite (`PayRoll Analyser/`)
+- **6 Core Payroll Flags** (`payroll_flag_1.py` – `payroll_flag_6.py`)
+- **11 Use-Case Checks** (`payroll_uc1.py` – `payroll_uc10.py`, including `UC3A` / `UC3B`)
+- Normalization pipeline (`payroll_normalizer.py`), rule engine (`payroll_rule_engine.py`), case manager, and batch/merged Excel export (`payroll_exporter.py`).
+
+### 3. Automated Downloaders & Voucher Isolation
+- **POL Downloader (`POL Downloader/`)** — Automated portal retrieval with session healing and desktop helpers.
+- **ePay & Payroll Downloaders (`services/`, `web/js/`)** — Dedicated background downloader services with live UI progress.
+- **Standalone Voucher Automation (`web/voud/`)** — Isolated voucher download queue (`standalone_voucher_automation.py`), network trace inspection, and multi-session management (`voucher_session_manager.py`).
+
+### 4. Enterprise Platform Features
+- **Multi-Treasury Workspace Isolation** — Clean per-treasury DB, settings, and raw-file routing with zero cross-contamination.
+- **Indic Name Normalizer** — Smart normalization for Hindi/English beneficiary names (`indic_name_normalizer.py`).
+- **Privacy Masking** — Built-in sensitive-data masking for exports and previews (`privacy_masker.py`).
+- **Omni-Search** — Cross-table, cross-module instant search with cancellable export (`search_service.py`, `omni_search.js`).
+- **Cross-Audit Reconciliation** — Automated cross-service verification across POL, ePay, and VLC (`cross_audit_service.py`, `cross_reconciliation.js`).
+- **Security & Licensing** — Credential vault (`credential_vault.py`), auth manager, web license portal (`web_license_portal/`), built-in bug reporter, telemetry, and auto-updater.
+- **LAN & Remote Access** — Served via `server.py` (port `8080`) with **Tailscale Dual-Funnel** scripts (`ENABLE_DUAL_FUNNEL.bat`, `STOP_DUAL_FUNNEL.bat`) and architecture guides under `docs/`.
 
 ---
 
-## Project Structure
+## Repository Layout
 
 ```text
 ti-studio-pro/
-├── app.py                     # Main pywebview desktop entry point
-├── api.py                     # Python-to-JS bridge API
-├── server.py                  # Local / LAN web server (default port 8080)
-├── core/                      # Shared core utilities
-├── infrastructure/            # Credential vault & registry infrastructure
-├── services/                  # Business logic (ePay, POL, export, voucher sessions)
-├── POL Analyser/              # POL & ePay audit analysis engines
-├── POL Downloader/            # Automated POL downloader scripts
-├── PayRoll Analyser/          # Payroll audit checks (UC1-UC10)
-├── web/                       # Frontend UI (HTML, CSS, JS, voucher automation UI)
-├── tests/                     # Automated pytest test suite
-├── docs/                      # Reference guides & documentation
-└── build_*.bat                # PyInstaller / Inno Setup build scripts (manual only)
+├── app.py                        # Main pywebview desktop entry point
+├── api.py                        # Python ↔ JS bridge API
+├── server.py                     # LAN / Tailscale HTTP server (default port 8080)
+├── core/                         # Gateway & core runtime primitives
+├── infrastructure/               # Auth, DB manager & encrypted credential vault
+├── services/                     # 23 domain services (POL, ePay, VLC, Payroll, Export, Search, Masking)
+├── POL Analyser/                 # Flags 1–34, VLC Flags 18–20, DuckDB engines, custom rules
+├── POL Downloader/               # Automated POL portal downloader
+├── PayRoll Analyser/             # Payroll Flags 1–6, UC1–UC10, normalizer & exporter
+├── web/                          # HTML/CSS/JS frontend (23 JS modules) + voucher automation (web/voud/)
+├── web_license_portal/           # License management portal
+├── tests/                        # 64 pytest suites + benchmarks & verification scripts
+├── docs/                         # Tailscale & IFMIS architecture guides
+└── build_*.bat                   # PyInstaller / Inno Setup packaging scripts (manual only)
 ```
 
 ---
@@ -58,35 +136,43 @@ ti-studio-pro/
 ## Getting Started
 
 ### Prerequisites
-- **Python 3.10+** (Windows 64-bit)
-- Dependencies listed in `install_requirements.bat` / `install_requirements.py`
+- **Windows 10 / 11 (64-bit)**
+- **Python 3.10+**
 
-### Run Locally
+### Install & Launch
 ```powershell
-# Install dependencies (first time only)
+# 1. Install dependencies
 .\install_requirements.bat
 
-# Launch the desktop application
+# 2. Launch TI Studio Pro desktop app
 python app.py
 ```
 
-### Run Tests
+### Run the Test Suite
 ```powershell
+# Run all 64 automated test suites
 pytest
 ```
 
-### Network / LAN Access
-- Default web server port: **`8080`** (use `open_firewall_port.bat` if serving across office LAN).
-- Standard side-by-side office port layout:
-  - `8000` — DAK Management System
-  - `8080` — **TI Studio Pro**
-  - `8090` — KRA Dashboard
+### Network & Remote Access
+- Default port: **`8080`** (run `open_firewall_port.bat` for office LAN access).
+- Optional remote access via Tailscale Dual-Funnel — see [docs/TAILSCALE_DUAL_FUNNEL_GUIDE.md](docs/TAILSCALE_DUAL_FUNNEL_GUIDE.md) and [docs/TAILSCALE_IFMIS_ARCHITECTURE_GUIDE.md](docs/TAILSCALE_IFMIS_ARCHITECTURE_GUIDE.md).
 
 ---
 
-## Security & Repo Notes
+## Standard Office Port Allocation
 
-Secrets, local databases, user data, build artifacts, and executables are intentionally excluded via `.gitignore`:
-- `.env`, `*.key`, `*.pem`, `*.pfx`
-- `USER_DATA/`, `*.db`, `*.sqlite`
-- `*.exe`, `*.zip`, `dist/`, `build/`, `back-up/`
+| Port | Application |
+| :--- | :--- |
+| `8000` | DAK Management System |
+| `8080` | **TI Studio Pro** |
+| `8090` | KRA Dashboard |
+
+---
+
+## Security & Repository Hygiene
+
+This repository is strictly **Private** and tracks source code, UI assets, tests, and documentation only. The following are excluded via `.gitignore`:
+- Secrets & keys: `.env`, `*.key`, `*.pem`, `*.pfx`
+- Local user data & databases: `USER_DATA/`, `*.db`, `*.sqlite`
+- Compiled binaries & backups: `*.exe`, `*.zip`, `dist/`, `build/`, `back-up/`, `logs/`
