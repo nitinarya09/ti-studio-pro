@@ -813,6 +813,9 @@ class ReportAutomationGUI(QMainWindow):
         self.global_ddo_cache_lock = threading.Lock()
         self.needs_relogin = False
         self.relogin_lock = threading.Lock()
+        self.relogin_succeeded = False
+        self.session_generation = 0
+        self.auto_retry_count = 0
         
         # Main Layout Setup
         # Find logo and window icon paths
@@ -1344,14 +1347,32 @@ class ReportAutomationGUI(QMainWindow):
         self.after(1000, self._check_browser_minimized)
 
     def safe_logout_session(self, page=None):
+        logout_urls = [
+            "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=removeSessionIdFromMap",
+            "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout",
+            "https://ifmisprod.mptreasury.gov.in/IFMS/j_spring_security_logout",
+        ]
         try:
             p = page or getattr(self, 'active_page', None)
             if p and not p.is_closed():
                 try:
-                    p.evaluate("try { fetch('ifms.htm?actionFlag=logout').catch(()=>{}); } catch(e){}")
-                    p.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout", timeout=5000)
+                    p.evaluate("""() => {
+                        try { fetch('ifms.htm?actionFlag=removeSessionIdFromMap').catch(()=>{}); } catch(e){}
+                        try { fetch('ifms.htm?actionFlag=logout').catch(()=>{}); } catch(e){}
+                        try { fetch('j_spring_security_logout').catch(()=>{}); } catch(e){}
+                    }""")
                 except Exception:
                     pass
+                for l_url in logout_urls:
+                    try:
+                        p.goto(l_url, timeout=5000, wait_until="domcontentloaded")
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        try:
+            from services.voucher_session_manager import session_manager
+            session_manager.safe_logout(silent=True)
         except Exception:
             pass
 
@@ -1443,9 +1464,30 @@ class ReportAutomationGUI(QMainWindow):
             self.pause_event.set()
         self.log("▶ Resuming download...")
 
-    def load_all_local_ddo_map(self):
+    def _resolve_ddo_file_path(self):
         base_path = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-        ddo_file_path = os.path.join(base_path, "ddo.txt")
+        candidates = [
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "ddo.txt"),
+            os.path.join(base_path, "ddo.txt"),
+            os.path.join(base_path, "_internal", "POL Downloader", "ddo.txt"),
+            os.path.join(base_path, "POL Downloader", "ddo.txt"),
+        ]
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.insert(1, os.path.join(meipass, "POL Downloader", "ddo.txt"))
+            candidates.insert(2, os.path.join(meipass, "ddo.txt"))
+        try:
+            from services.common import DOWNLOADER_DIR
+            candidates.insert(0, os.path.join(DOWNLOADER_DIR, "ddo.txt"))
+        except Exception:
+            pass
+        for cand in candidates:
+            if cand and os.path.isfile(cand):
+                return cand
+        return os.path.join(base_path, "ddo.txt")
+
+    def load_all_local_ddo_map(self):
+        ddo_file_path = self._resolve_ddo_file_path()
         if not os.path.exists(ddo_file_path):
             return {}
         
@@ -1470,8 +1512,7 @@ class ReportAutomationGUI(QMainWindow):
             return []
         code = parts[0].strip()
         
-        base_path = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-        ddo_file_path = os.path.join(base_path, "ddo.txt")
+        ddo_file_path = self._resolve_ddo_file_path()
         if not os.path.exists(ddo_file_path):
             self.log(f"Warning: Local file ddo.txt not found at {ddo_file_path}", tag="failed")
             return []
@@ -1726,16 +1767,24 @@ class ReportAutomationGUI(QMainWindow):
         # Show Fetch Progress Overlay in GUI thread
         self.after(0, lambda: [self.fetch_overlay.show(), self.fetch_overlay.raise_()])
         
-        session_age = time.time() - getattr(self, 'last_login_time', 0)
-        is_active = getattr(self, 'is_session_active', False) and getattr(self, 'active_browser', None) and session_age <= 420
+        try:
+            session_age = time.time() - getattr(self, 'last_login_time', 0)
+            br = getattr(self, 'active_browser', None)
+            br_alive = bool(br and br.is_connected()) if br else False
+        except Exception:
+            session_age = 999999
+            br_alive = False
+        is_active = getattr(self, 'is_session_active', False) and br_alive and session_age <= 1800
 
         if is_active:
-            self.log(f"⚡ Reusing active IFMS browser session ({int(session_age)}s old < 7 min) to fetch DDOs...")
+            self.log(f"⚡ Reusing active IFMS browser session ({int(session_age)}s old) to fetch DDOs...")
             self.current_action = "REFETCH"
             self.action_event.set()
         else:
-            if getattr(self, 'is_session_active', False) and session_age > 420:
-                self.log("⚠️ Active session is older than 7 minutes. Initiating fresh login...", tag="warning")
+            if getattr(self, 'is_session_active', False) and not br_alive:
+                self.log("⚠️ Previous browser session closed. Initiating fresh login...", tag="warning")
+            elif getattr(self, 'is_session_active', False) and session_age > 1800:
+                self.log("⚠️ Active session expired. Initiating fresh login...", tag="warning")
             self.is_session_active = False
             self.abort_event.set()
             if hasattr(self, 'action_event'):
@@ -1751,6 +1800,143 @@ class ReportAutomationGUI(QMainWindow):
             self.start_browser_minimized_monitor()
             threading.Thread(target=self._playwright_state_machine, args=(user, pwd), daemon=True).start()
 
+    def _get_pol_session_manager(self):
+        try:
+            from services.voucher_session_manager import session_manager
+            if hasattr(self, 'api') and getattr(self.api, '_settings', None):
+                session_manager.sync_storage_paths(self.api._settings)
+            return session_manager
+        except Exception:
+            return None
+
+    def _is_browser_dead(self, browser, page=None):
+        try:
+            if not browser or not browser.is_connected():
+                return True
+            if page is not None and page.is_closed():
+                return True
+            return False
+        except Exception:
+            return True
+
+    def _clear_ifmis_server_lock(self, target_page):
+        logout_urls = [
+            "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=removeSessionIdFromMap",
+            "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout",
+            "https://ifmisprod.mptreasury.gov.in/IFMS/j_spring_security_logout",
+        ]
+        for l_url in logout_urls:
+            try:
+                target_page.goto(l_url, timeout=10000, wait_until="domcontentloaded")
+                time.sleep(0.4)
+            except Exception:
+                pass
+        try:
+            target_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/login.jsp", timeout=15000, wait_until="domcontentloaded")
+            time.sleep(0.8)
+        except Exception:
+            pass
+
+    def _persist_session_cookies(self, sm, context, storage_state_path=None):
+        if sm and context:
+            try:
+                sm.save_storage_state(context)
+                sm.sync_cookies_to_http()
+            except Exception:
+                pass
+        if storage_state_path and context:
+            try:
+                os.makedirs(os.path.dirname(storage_state_path), exist_ok=True)
+                context.storage_state(path=storage_state_path)
+            except Exception:
+                pass
+
+    def _locate_login_page(self, context, default_page, timeout_s=15.0):
+        """Find the open Playwright tab containing the IFMIS login form or portal lock message."""
+        deadline = time.time() + timeout_s
+        while time.time() < deadline:
+            if self.abort_event.is_set():
+                return None, False
+            candidates = []
+            try:
+                if default_page and not default_page.is_closed():
+                    candidates.append(default_page)
+            except Exception:
+                pass
+            try:
+                for cp in context.pages:
+                    if cp not in candidates:
+                        candidates.append(cp)
+            except Exception:
+                pass
+
+            for pg in candidates:
+                try:
+                    if pg.is_closed():
+                        continue
+                    if pg.locator("input[name='j_username']").count() > 0:
+                        return pg, False
+                    b_low = (pg.inner_text("body") or "").lower() if pg.locator("body").count() > 0 else ""
+                    if "user is already logged" in b_low or "already logged" in b_low or "always make proper logout" in b_low:
+                        return pg, True
+                except Exception:
+                    pass
+            time.sleep(0.25)
+        return None, False
+
+    def _wait_out_portal_lock(self, sm=None, wait_seconds=20.0, elapsed_s=0.0, max_wait_s=340.0, prefix="", check_download_stop=False):
+        """Wait in cancellable 0.5s steps while IFMIS auto-releases a 5-minute server user lock."""
+        if sm is not None:
+            try:
+                sm._set_status("reauthenticating", f"Waiting for IFMIS 5-min user lock release ({int(elapsed_s)}s/{int(max_wait_s)}s)")
+            except Exception:
+                pass
+        self.log(
+            f"⏳ {prefix}IFMIS session lock still active ('User is already Logged-in'; portal clears locks after 5 min). "
+            f"Waiting {int(wait_seconds)}s before retry (elapsed {int(elapsed_s)}s / {int(max_wait_s)}s)...",
+            tag="warning",
+        )
+        end_at = time.time() + float(wait_seconds)
+        while time.time() < end_at:
+            if self.abort_event.is_set() or (check_download_stop and self.download_stop_event.is_set()):
+                return False
+            time.sleep(0.5)
+        return True
+
+    def _send_playwright_heartbeat(self, page):
+        """Keep both client-side timers and server JSESSIONID alive cleanly from Playwright thread.
+        Returns False if portal page has already fallen back to login/logout.
+        """
+        cur_u = (page.url or "").lower()
+        if "login" in cur_u or "logout" in cur_u or "getuseridforotp" in cur_u:
+            return False
+        try:
+            has_login_box = page.locator("input[name='j_username']").count() > 0
+            if has_login_box:
+                return False
+            body_low = (page.inner_text("body") or "").lower() if page.locator("body").count() > 0 else ""
+            if "always make proper logout" in body_low or "user is already logged" in body_low:
+                return False
+        except Exception:
+            pass
+
+        still_ok = page.evaluate("""async () => {
+            try { if (typeof resetTimer === 'function') resetTimer(); } catch(e){}
+            try { if (typeof extendSession === 'function') extendSession(); } catch(e){}
+            try { if (typeof keepAlive === 'function') keepAlive(); } catch(e){}
+            try {
+                document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true }));
+                window.dispatchEvent(new Event('focus'));
+            } catch(e){}
+            try {
+                const r = await fetch('ifms.htm?actionFlag=rnd-paymentOrderListForAG&elementId=10072358', { method: 'GET', cache: 'no-store' });
+                const fu = (r && r.url ? r.url : '').toLowerCase();
+                if (fu.includes('login') || fu.includes('logout')) return false;
+            } catch(e){}
+            return true;
+        }""")
+        return bool(still_ok)
+
     def _playwright_state_machine(self, user, pwd):
         import asyncio
         try:
@@ -1759,16 +1945,31 @@ class ReportAutomationGUI(QMainWindow):
             pass
         self.is_session_active = True
         self.keep_browser_minimized_flag = False
+        self._ui_completed_emitted = False
         self.update_progress(0.05)
+
+        sm = self._get_pol_session_manager()
+        if sm and user and pwd:
+            try:
+                sm.save_credentials(user, pwd)
+            except Exception:
+                pass
+
+        using_cdp = False
+        browser = None
+        context = None
+        page = None
+
         try:
             with sync_playwright() as p:
                 if hasattr(self, 'active_browser') and self.active_browser:
                     try:
-                        self.active_browser.close()
+                        if not getattr(self, '_using_cdp_browser', False):
+                            self.active_browser.close()
                     except Exception as _br_err:
                         print(f"[n5] Warning closing prior Playwright browser: {_br_err}")
                     self.active_browser = None
-                
+
                 self.update_progress(0.15)
                 launch_kwargs = {
                     "headless": False,
@@ -1780,30 +1981,56 @@ class ReportAutomationGUI(QMainWindow):
                     ]
                 }
 
-                # Try browsers in order: Chrome → Edge → Chromium
-                browser = None
+                # Prefer persistent CDP Chrome instance (shared session & heartbeat across runs)
                 browser_name = None
-                for attempt in [
-                    ("chrome",   lambda: p.chromium.launch(channel="chrome",  **launch_kwargs)),
-                    ("msedge",   lambda: p.chromium.launch(channel="msedge",  **launch_kwargs)),
-                    ("chromium", lambda: p.chromium.launch(**launch_kwargs)),
-                ]:
+                if sm is not None:
                     try:
-                        browser = attempt[1]()
-                        browser_name = attempt[0]
-                        break
-                    except Exception:
-                        continue
+                        cdp_url, _, _ = sm.get_or_launch_cdp_browser(
+                            headful=True,
+                            log_cb=lambda m, lvl="info": self.log(m, tag="failed" if lvl == "error" else ("success" if lvl == "success" else "normal"))
+                        )
+                        if cdp_url:
+                            browser = p.chromium.connect_over_cdp(cdp_url)
+                            browser_name = "chrome (persistent CDP)"
+                            using_cdp = True
+                    except Exception as cdp_err:
+                        self.log(f"ℹ️ CDP persistent Chrome unavailable ({str(cdp_err)[:60]}), using direct launch...")
+                        browser = None
+                        using_cdp = False
+
+                # Fallback: try browsers in order: Chrome → Edge → Chromium
+                if browser is None:
+                    for attempt in [
+                        ("chrome",   lambda: p.chromium.launch(channel="chrome",  **launch_kwargs)),
+                        ("msedge",   lambda: p.chromium.launch(channel="msedge",  **launch_kwargs)),
+                        ("chromium", lambda: p.chromium.launch(**launch_kwargs)),
+                    ]:
+                        try:
+                            browser = attempt[1]()
+                            browser_name = attempt[0]
+                            break
+                        except Exception:
+                            continue
 
                 if browser is None:
                     raise Exception("No browser (Chrome / Edge / Chromium) could be launched.")
 
+                self._using_cdp_browser = using_cdp
                 self.log(f"Browser launched: {browser_name}")
                 self.active_browser = browser
-                context = browser.new_context(accept_downloads=True, no_viewport=True)
-                context.on("page", lambda p: self.setup_network_logging(p, "headed"))
-                
+
+                ctx_kwargs = {"accept_downloads": True, "no_viewport": True}
+                saved_state = sm.get_valid_storage_state() if sm else None
+                if saved_state and os.path.exists(saved_state):
+                    ctx_kwargs["storage_state"] = saved_state
+
+                context = browser.new_context(**ctx_kwargs)
+                context.on("page", lambda pg: self.setup_network_logging(pg, "headed"))
+
                 context.add_init_script("""
+                    if (!window.opener) {
+                        try { Object.defineProperty(window, 'opener', { get: () => window, configurable: true }); } catch(e) {}
+                    }
                     Object.defineProperty(document, 'visibilityState', {
                         get: () => 'visible',
                         configurable: true
@@ -1818,147 +2045,268 @@ class ReportAutomationGUI(QMainWindow):
                         }
                     }, 500);
                 """)
-                
+
                 context.set_default_timeout(120000)
                 context.set_default_navigation_timeout(120000)
-                
+
                 page = context.new_page()
+                self.active_page = page
+                if sm:
+                    sm._browser = browser
+                    sm._context = context
+                    sm._page = page
+                    sm._playwright = p
+
                 self.set_page_title(page)
                 page.route("**/*", lambda route: route.abort() if route.request.resource_type in ["image", "stylesheet", "font", "media"] else route.continue_())
-                
+
                 # --- PHASE 1: LOGIN & OTP BYPASS ---
                 self.update_progress(0.30)
-                
-                # Fast check if already logged in on IFMIS
+
+                # Fast check if already logged in on IFMIS (never treat OTP or lock page as logged in)
                 already_logged_in = False
                 try:
                     self.log("Checking for active IFMS session...")
-                    page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=rnd-paymentOrderList", timeout=12000)
-                    time.sleep(1.0)
-                    c_url = page.url.lower()
-                    if ("paymentorderlist" in c_url or "ifms.htm" in c_url) and "login" not in c_url:
+                    page.goto(
+                        "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=rnd-paymentOrderListForAG&elementId=10072358",
+                        timeout=15000,
+                        wait_until="domcontentloaded"
+                    )
+                    time.sleep(0.8)
+                    c_url = (page.url or "").lower()
+                    b_txt = (page.inner_text("body") or "").lower() if page.locator("body").count() > 0 else ""
+                    has_otp = ("getuseridforotp" in c_url) or (page.locator("#otpSpace, #txtOTP").count() > 0)
+                    has_lock = ("user is already logged" in b_txt or "always make proper logout" in b_txt)
+                    if ("ifms.htm" in c_url) and ("login" not in c_url) and ("logout" not in c_url) and not has_otp and not has_lock:
                         self.log("⚡ Active IFMS session detected! Bypassing login & reusing session.", tag="success")
                         already_logged_in = True
                         login_page = page
-                except Exception:
-                    pass
+                except Exception as chk_err:
+                    if self._is_browser_dead(browser, page):
+                        raise Exception(f"Browser closed during session check: {chk_err}")
 
                 if not already_logged_in:
-                    page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/")
+                    page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/", wait_until="domcontentloaded", timeout=30000)
                     self.set_page_title(page)
-                    
+
                     login_page = None
-                    for _ in range(200):
+                    for _ in range(120):
+                        if self.abort_event.is_set() or self._is_browser_dead(browser, page):
+                            break
                         for context_page in context.pages:
                             try:
                                 if context_page.locator("input[name='j_username']").count() > 0:
                                     login_page = context_page
                                     break
-                            except: pass
-                        if login_page: break
-                        time.sleep(0.1)
+                            except Exception:
+                                pass
+                        if login_page:
+                            break
+                        time.sleep(0.25)
 
-                    # Check for 'User is already Logged-in' lock warning & auto-clear
-                    if login_page:
+                    # Check if pre-login page already shows 'User is already Logged-in' lock
+                    if login_page and not self._is_browser_dead(browser, login_page):
                         try:
-                            b_text = login_page.inner_text("body").lower()
+                            b_text = (login_page.inner_text("body") or "").lower()
                             if "user is already logged-in" in b_text or "already logged" in b_text or "always make proper logout" in b_text:
                                 self.log("⚡ Portal lock notice detected ('User is already Logged-in'). Releasing server lock...", tag="warning")
-                                try:
-                                    login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout", timeout=10000)
-                                    time.sleep(1.5)
-                                    login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/login.jsp", timeout=15000)
-                                    time.sleep(1.0)
-                                except Exception:
-                                    pass
+                                self._clear_ifmis_server_lock(login_page)
                         except Exception:
                             pass
- 
+
                 if already_logged_in:
                     login_success = True
                     page = login_page
+                    self.active_page = page
                     self.set_page_title(page)
                 elif login_page:
                     login_attempts = 3
                     login_success = False
-                    
-                    for attempt in range(login_attempts):
+                    attempt = 0
+                    lock_wait_start = None
+                    max_lock_wait_s = 340.0
+                    total_loops = 0
+
+                    while attempt < login_attempts:
+                        total_loops += 1
                         if self.abort_event.is_set():
                             break
-                            
+                        if self._is_browser_dead(browser, login_page):
+                            raise Exception("Browser window closed during login.")
+
                         self.log(f"Login attempt {attempt + 1}/{login_attempts}...")
-                        
-                        if attempt > 0:
+
+                        if total_loops > 1:
                             try:
                                 self.log("Reloading login page for a fresh captcha...")
-                                login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/")
+                                login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/login.jsp", wait_until="domcontentloaded", timeout=30000)
                                 login_page.wait_for_selector("input[name='j_username']", timeout=30000)
                             except Exception as reload_err:
+                                if self._is_browser_dead(browser, login_page):
+                                    raise Exception("Browser window closed while reloading login page.")
                                 self.log(f"Warning: Failed to reload login page: {str(reload_err)}", tag="failed")
-                                
+
                         self.log(f"Filling credentials for user: {user}")
                         try:
                             login_page.fill("input[name='j_username']", user)
                             login_page.fill("input[name='j_password']", pwd)
                         except Exception as fill_err:
+                            if self._is_browser_dead(browser, login_page):
+                                raise Exception("Browser window closed while filling credentials.")
                             self.log(f"Warning: Failed to fill credentials: {str(fill_err)}", tag="failed")
+                            attempt += 1
                             continue
-                            
+
                         try:
                             self.update_progress(0.45)
                             self.log("🤖 Waiting for client-side captcha to generate...")
-                            
+
                             login_page.wait_for_function("window.code && window.code.length >= 5", timeout=10000)
                             extracted_captcha = login_page.evaluate("() => window.code")
-                            
+
                             if extracted_captcha:
                                 self.log(f"✅ Captcha successfully read: {extracted_captcha}", tag="success")
                                 login_page.fill("#cpatchaTextBox", extracted_captcha)
                                 login_page.locator("#cpatchaTextBox").dispatch_event("keyup")
-                                
+
                                 self.log("🚀 Clicking Login button instantly...")
                                 login_page.locator("#bnSub").click()
                             else:
                                 self.log("⚠️ Captcha variable was empty. Falling back to manual entry.", tag="failed")
                                 login_page.locator("#cpatchaTextBox").focus()
-                                
+
                         except Exception as captcha_err:
+                            if self._is_browser_dead(browser, login_page):
+                                raise Exception("Browser window closed during CAPTCHA solve.")
                             self.log(f"Warning: Failed to auto-bypass captcha: {str(captcha_err)}", tag="failed")
                             try:
                                 login_page.locator("#cpatchaTextBox").focus()
                             except Exception:
                                 pass
-                        
+
                         self.update_progress(0.55)
                         self.log("Waiting for server authentication response (OTP page)...")
-                        try:
-                            # Wait for either the OTP page to load (fresh login) OR the dashboard/report page (already logged in)
-                            login_page.wait_for_selector("xpath=//*[@id='otpSpace'] | //*[contains(text(), 'Receipt & Disbursement')] | //*[@id='tsryList']", timeout=90000)
-                            
-                            # Check if we are on the OTP page
-                            if login_page.locator("#otpSpace").count() > 0 and login_page.locator("#otpSpace").is_visible():
-                                self.log("🔑 Auth cookies secured! Bypassing OTP page...", tag="success")
-                            else:
-                                self.log("✅ Logged in successfully! Reached dashboard page.", tag="success")
-                                
-                            login_success = True
+
+                        # Poll authentication state so post-submit 'User is already Logged-in' or dead browser is caught in <2s instead of stalling 90s
+                        poll_deadline = time.time() + 60.0
+                        need_lock_clear = False
+                        need_captcha_retry = False
+                        while time.time() < poll_deadline:
+                            if self.abort_event.is_set():
+                                break
+                            if self._is_browser_dead(browser, login_page):
+                                raise Exception("Browser window closed while waiting for server authentication.")
+
+                            try:
+                                cur_url = (login_page.url or "").lower()
+                                otp_visible = False
+                                try:
+                                    otp_visible = (
+                                        ("getuseridforotp" in cur_url) or
+                                        (login_page.locator("#otpSpace, #txtOTP").count() > 0 and login_page.locator("#otpSpace, #txtOTP").first.is_visible())
+                                    )
+                                except Exception:
+                                    pass
+
+                                if otp_visible:
+                                    self.log("🔑 Auth cookies secured! Bypassing OTP page...", tag="success")
+                                    try:
+                                        login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=getHomePage", wait_until="domcontentloaded", timeout=25000)
+                                        time.sleep(0.5)
+                                        login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=rnd-paymentOrderListForAG&elementId=10072358", wait_until="domcontentloaded", timeout=25000)
+                                        time.sleep(0.4)
+                                    except Exception:
+                                        pass
+                                    post_url = (login_page.url or "").lower()
+                                    if "login" not in post_url and "getuseridforotp" not in post_url and "logout" not in post_url:
+                                        login_success = True
+                                        break
+                                    # If bounced back to login, check body lock message below
+                                    cur_url = post_url
+
+                                dash_visible = False
+                                try:
+                                    dash_visible = (
+                                        login_page.locator("xpath=//*[contains(text(), 'Receipt & Disbursement')] | //*[@id='tsryList']").count() > 0
+                                        or ("actionflag=gethomepage" in cur_url)
+                                        or ("actionflag=rnd-paymentorderlist" in cur_url)
+                                    )
+                                except Exception:
+                                    pass
+
+                                if dash_visible and "login" not in cur_url and "getuseridforotp" not in cur_url:
+                                    self.log("✅ Logged in successfully! Reached dashboard page.", tag="success")
+                                    login_success = True
+                                    break
+
+                                body_low = ""
+                                try:
+                                    body_low = (login_page.inner_text("body") or "").lower()
+                                except Exception:
+                                    pass
+
+                                if "user is already logged" in body_low or "already logged-in" in body_low or "already logged in" in body_low or "always make proper logout" in body_low:
+                                    self.log("⚡ Portal session lock detected after submit ('User is already Logged-in'). Clearing lock & retrying...", tag="warning")
+                                    self._clear_ifmis_server_lock(login_page)
+                                    need_lock_clear = True
+                                    break
+
+                                if "invalid captcha" in body_low or "incorrect captcha" in body_low or "invalid user" in body_low:
+                                    self.log("⚠️ Portal rejected CAPTCHA or credentials on login page. Retrying...", tag="failed")
+                                    need_captcha_retry = True
+                                    break
+                            except Exception:
+                                pass
+                            time.sleep(0.5)
+
+                        if login_success:
                             break
-                        except Exception as e:
-                            self.log(f"Warning: Login attempt {attempt + 1} timed out waiting for server authentication: {str(e)}", tag="failed")
-                            
+                        if need_lock_clear:
+                            if lock_wait_start is None:
+                                # First lock hit: try immediate retry once (handles own stale JSESSIONID)
+                                lock_wait_start = time.time()
+                                continue
+                            elapsed_lock = time.time() - lock_wait_start
+                            if elapsed_lock < max_lock_wait_s:
+                                if not self._wait_out_portal_lock(sm=sm, wait_seconds=20.0, elapsed_s=elapsed_lock, max_wait_s=max_lock_wait_s):
+                                    break
+                                continue
+                            attempt += 1
+                            continue
+                        if not need_captcha_retry and not self.abort_event.is_set():
+                            self.log(f"Warning: Login attempt {attempt + 1} timed out waiting for server authentication.", tag="failed")
+                        attempt += 1
+
                     if not login_success and not self.abort_event.is_set():
                         self.log("Error: Failed to login after multiple attempts.", tag="failed")
                         raise Exception("Failed to login and reach OTP page after multiple attempts.")
-                        
-                    page = login_page 
+
+                    page = login_page
+                    self.active_page = page
                     self.set_page_title(page)
                 else:
+                    if self._is_browser_dead(browser, page):
+                        raise Exception("Browser window closed before login form appeared.")
                     self.log("Warning: Could not find login fields. Navigate and login manually.", tag="failed")
                     page.wait_for_selector("xpath=//*[contains(text(), 'Receipt & Disbursement')] | //*[@id='tsryList']", timeout=300000)
                     try:
                         self.log("Navigating browser to main dashboard...")
                         page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=getHomePage")
-                    except Exception as e:
+                    except Exception:
+                        pass
+
+                # Persist authenticated cookies & start background heartbeat immediately after login
+                self.is_session_active = True
+                self.last_login_time = time.time()
+                self._persist_session_cookies(sm, context)
+                if sm:
+                    try:
+                        sm._browser = browser
+                        sm._context = context
+                        sm._page = page
+                        sm._start_heartbeat(http_only=True)
+                        sm._set_status("active", "IFMIS POL session authenticated with heartbeat")
+                    except Exception:
                         pass
 
                 report_url = "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=rnd-paymentOrderListForAG&elementId=10072358"
@@ -2130,7 +2478,7 @@ class ReportAutomationGUI(QMainWindow):
                         self.last_login_time = time.time()
                         try:
                             storage_state_path = os.path.join(self.get_downloader_folder(), "session_state.json")
-                            context.storage_state(path=storage_state_path)
+                            self._persist_session_cookies(sm, context, storage_state_path)
                             self.log("🔑 Authenticated session state secured.")
                         except Exception as s_err:
                             pass
@@ -2141,7 +2489,7 @@ class ReportAutomationGUI(QMainWindow):
                     # --- ACTION: IDLE WAIT ---
                     elif self.current_action == "WAIT":
                         self.log("\n==============================================")
-                        self.log("🟢 BROWSER IS ACTIVE AND WAITING.")
+                        self.log("🟢 BROWSER IS ACTIVE AND HEARTBEAT KEEPALIVE RUNNING.")
                         self.log("1. Select your target DDOs in the checklist.")
                         self.log("2. Fill out the From/To Dates and Type.")
                         self.log("3. Click 'Start Download' below.")
@@ -2171,15 +2519,23 @@ class ReportAutomationGUI(QMainWindow):
                                 self.is_session_active = False
                                 return
                             
-                            # Keep session awake every 2 minutes
-                            if time.time() - last_ping_time >= 120:
+                            # Heartbeat keep-alive every 40 seconds (keeps IFMIS timer + JSESSIONID active)
+                            if time.time() - last_ping_time >= 40:
                                 last_ping_time = time.time()
                                 try:
-                                    self.log("Keep-alive: Refreshing session via page reload...")
-                                    page.goto(report_url)
-                                    page.wait_for_selector("#tsryList", timeout=30000)
+                                    ok_hb = self._send_playwright_heartbeat(page)
+                                    if ok_hb:
+                                        self.last_login_time = time.time()
+                                    else:
+                                        self.log("⚠️ IFMIS Portal logged out during idle wait. Exiting automation session...", tag="failed")
+                                        self.is_session_active = False
+                                        return
                                 except Exception as ping_err:
-                                    self.log(f"Warning: Keep-alive page refresh failed: {str(ping_err)}")
+                                    try:
+                                        page.goto(report_url, timeout=20000, wait_until="domcontentloaded")
+                                        self.last_login_time = time.time()
+                                    except Exception:
+                                        self.log(f"Warning: Heartbeat keep-alive failed: {str(ping_err)}")
                     
                     # --- ACTION: START DOWNLOAD ---
                     elif self.current_action == "DOWNLOAD":
@@ -2225,7 +2581,7 @@ class ReportAutomationGUI(QMainWindow):
                                 
                                 storage_state_path = os.path.join(self.get_downloader_folder(), "session_state.json")
                                 self.log("Saving main browser authenticated session...")
-                                context.storage_state(path=storage_state_path)
+                                self._persist_session_cookies(sm, context, storage_state_path)
 
                                 # Execute deferred summary cleanups ONLY after login is 100% verified & saved
                                 if getattr(self, 'pending_clean_skipped', False):
@@ -2261,14 +2617,10 @@ class ReportAutomationGUI(QMainWindow):
                                     except Exception as e:
                                         self.log(f"Warning: Failed to reset Failed_Summary.txt: {e}")
                                 
-                                self.log("Closing login browser. Downloading will continue in the background...")
-                                try:
-                                    self.stop_browser_monitor = True
-                                    browser.close()
-                                except Exception as close_err:
-                                    self.log(f"Warning: Failed to close login browser: {str(close_err)}")
-                                self.active_browser = None
-                                self.is_session_active = False
+                                self.log("💓 Keeping persistent browser & heartbeat active in background during HTTP downloads...")
+                                self.keep_browser_minimized_flag = True
+                                self.is_session_active = True
+                                self.last_login_time = time.time()
                                 
                                 excel_download_dir = os.path.join(self.get_downloader_folder(), "POL")
                                 os.makedirs(excel_download_dir, exist_ok=True)
@@ -2401,17 +2753,13 @@ class ReportAutomationGUI(QMainWindow):
                                 self.global_total_steps = total_steps
                                 storage_state_path = os.path.join(self.get_downloader_folder(), "session_state.json")
                                 self.log("Saving main browser authenticated session...")
-                                context.storage_state(path=storage_state_path)
-                                
-                                # Close the headed browser window immediately so the downloading happens entirely in the background
-                                self.log("Closing login browser. Downloading will continue in the background...")
-                                try:
-                                    self.stop_browser_monitor = True
-                                    browser.close()
-                                except Exception as close_err:
-                                    self.log(f"Warning: Failed to close login browser: {str(close_err)}")
-                                self.active_browser = None
-                                self.is_session_active = False
+                                self._persist_session_cookies(sm, context, storage_state_path)
+
+                                # Keep persistent browser & heartbeat alive in background during HTTP downloads
+                                self.log("💓 Keeping persistent browser & heartbeat active in background during HTTP downloads...")
+                                self.keep_browser_minimized_flag = True
+                                self.is_session_active = True
+                                self.last_login_time = time.time()
 
                                 tasks = []
                                 for seg_idx, (seg_from, seg_to) in enumerate(date_segments):
@@ -2492,6 +2840,7 @@ class ReportAutomationGUI(QMainWindow):
 
                             if len(tasks) == 0:
                                 self.log("✨ All selected reports already downloaded. Task Completed.", tag="success")
+                                self._ui_completed_emitted = True
                                 def _enable_ui_success_direct():
                                     self.failed_ddos_list = []
                                     self.btn_run.configure(state="normal", text="Start Download")
@@ -2499,6 +2848,7 @@ class ReportAutomationGUI(QMainWindow):
                                     self.btn_stop.setEnabled(False)
                                 self.after(0, _enable_ui_success_direct)
                             else:
+                                self._ui_completed_emitted = False
                                 import queue
                                 task_queue = queue.Queue()
                                 for t in tasks:
@@ -2524,79 +2874,229 @@ class ReportAutomationGUI(QMainWindow):
                                     worker_threads.append(t)
                                     t.start()
 
-                                 # Wait for all worker threads to complete while sending keep-alive pings and handling auto re-login
+                                # Wait for all worker threads while sending periodic heartbeat pings and handling auto re-login
+                                last_dl_hb = time.time()
                                 while any(t.is_alive() for t in worker_threads):
                                     if self.abort_event.is_set() or self.download_stop_event.is_set():
                                         break
+
+                                    if time.time() - last_dl_hb >= 45 and not getattr(self, "needs_relogin", False):
+                                        last_dl_hb = time.time()
+                                        try:
+                                            if not self._is_browser_dead(browser, page):
+                                                ok_hb = self._send_playwright_heartbeat(page)
+                                                if ok_hb:
+                                                    self.last_login_time = time.time()
+                                                else:
+                                                    self.log("⚠️ Browser heartbeat detected logged-out portal state. Triggering auto re-login...", tag="warning")
+                                                    with getattr(self, "relogin_lock", threading.Lock()):
+                                                        self.relogin_succeeded = False
+                                                        self.needs_relogin = True
+                                        except Exception:
+                                            pass
 
                                     # Check for background auto re-login trigger
                                     if getattr(self, "needs_relogin", False) and not self.abort_event.is_set() and not self.download_stop_event.is_set():
                                         self.log("🔄 [Auto Re-login] Session expired during batch download. Refreshing IFMS authentication...", tag="warning")
                                         relogin_success = False
+                                        relog_page = page
 
-                                        # Step 1: Hit explicit logout URL to clear server session locks
+                                        # Step 1: Clear IFMIS server session locks across all 3 endpoints
                                         try:
-                                            self.log("[Auto Re-login] Hitting explicit logout URL to release server session locks...")
-                                            page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout", timeout=15000)
-                                            page.wait_for_timeout(1000)
+                                            self.log("[Auto Re-login] Clearing IFMIS server session locks...")
+                                            self._clear_ifmis_server_lock(page)
                                         except Exception:
                                             pass
 
-                                        # Step 2: Auto Re-login loop
-                                        for r_attempt in range(5):
+                                        # Step 2: Auto Re-login loop (waits cleanly up to 5m40s if IFMIS holds a 5-min server lock)
+                                        r_attempt = 0
+                                        r_loops = 0
+                                        relog_lock_start = None
+                                        max_relog_lock_s = 340.0
+                                        while r_attempt < 5:
+                                            r_loops += 1
                                             if self.abort_event.is_set() or self.download_stop_event.is_set():
                                                 break
+                                            if self._is_browser_dead(browser, page):
+                                                self.log("🚨 [Auto Re-login] Browser connection closed.", tag="failed")
+                                                break
+                                            hit_server_lock = False
                                             try:
-                                                self.log(f"[Auto Re-login] Attempt {r_attempt + 1}/5: Navigating to IFMS login page...")
-                                                page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/", timeout=30000)
-                                                
-                                                # Handle IFMS session conflict popups / modals if present ("User is already logged in")
+                                                # Close extra popup tabs accumulated from portal scripts before navigating
                                                 try:
-                                                    if page.locator("#okbutton").is_visible():
-                                                        page.locator("#okbutton").click()
-                                                        page.wait_for_timeout(1000)
-                                                    if page.locator("input[value*='Logout']").is_visible():
-                                                        page.locator("input[value*='Logout']").click()
-                                                        page.wait_for_timeout(1000)
+                                                    for extra_pg in list(context.pages):
+                                                        if extra_pg != page and not extra_pg.is_closed():
+                                                            extra_pg.close()
                                                 except Exception:
                                                     pass
 
-                                                page.wait_for_selector("input[name='j_username']", timeout=15000)
-                                                page.fill("input[name='j_username']", user)
-                                                page.fill("input[name='j_password']", pwd)
+                                                self.log(f"[Auto Re-login] Attempt {r_attempt + 1}/5: Navigating to IFMS login page...")
+                                                try:
+                                                    cur_pg_url = (page.url or "").lower()
+                                                    need_nav = (
+                                                        r_loops > 1
+                                                        or "login.jsp" not in cur_pg_url
+                                                        or page.locator("input[name='j_username']").count() == 0
+                                                    )
+                                                except Exception:
+                                                    need_nav = True
+
+                                                if need_nav:
+                                                    page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/login.jsp", wait_until="domcontentloaded", timeout=30000)
+
+                                                # Locate active login tab (supports both direct login.jsp and getLoginWindow popup)
+                                                found_pg, lock_found = self._locate_login_page(context, page, timeout_s=15.0)
+                                                if lock_found and found_pg:
+                                                    self.log("⚡ [Auto Re-login] Portal lock notice detected ('User is already Logged-in'). Clearing server lock...", tag="warning")
+                                                    self._clear_ifmis_server_lock(found_pg)
+                                                    found_pg, lock_found = self._locate_login_page(context, found_pg, timeout_s=15.0)
+
+                                                if not found_pg or lock_found:
+                                                    hit_server_lock = bool(lock_found)
+                                                    raise Exception("Login form (j_username) did not load cleanly")
+
+                                                relog_page = found_pg
+                                                relog_page.wait_for_selector("input[name='j_username']", timeout=15000)
+                                                relog_page.fill("input[name='j_username']", user)
+                                                relog_page.fill("input[name='j_password']", pwd)
 
                                                 # Captcha bypass
                                                 try:
-                                                    page.wait_for_function("window.code && window.code.length >= 5", timeout=10000)
-                                                    c_code = page.evaluate("() => window.code")
+                                                    relog_page.wait_for_function("window.code && window.code.length >= 5", timeout=10000)
+                                                    c_code = str(relog_page.evaluate("() => window.code") or "").strip()
                                                     if c_code:
-                                                        page.fill("#cpatchaTextBox", c_code)
-                                                        page.locator("#cpatchaTextBox").dispatch_event("keyup")
-                                                        page.locator("#bnSub").click()
+                                                        relog_page.fill("#cpatchaTextBox", c_code)
+                                                        relog_page.locator("#cpatchaTextBox").dispatch_event("keyup")
+                                                        relog_page.locator("#bnSub").click()
+                                                    else:
+                                                        relog_page.locator("#bnSub").click()
                                                 except Exception:
                                                     try:
-                                                        page.locator("#bnSub").click()
+                                                        relog_page.locator("#bnSub").click()
                                                     except Exception:
                                                         pass
 
-                                                # Wait for dashboard/OTP selector
-                                                page.wait_for_selector("xpath=//*[@id='otpSpace'] | //*[contains(text(), 'Receipt & Disbursement')] | //*[@id='tsryList']", timeout=45000)
-                                                relogin_success = True
-                                                break
+                                                # Poll for OTP bypass, Dashboard, or post-submit lock/rejection
+                                                relog_deadline = time.time() + 45.0
+                                                while time.time() < relog_deadline:
+                                                    if self.abort_event.is_set() or self.download_stop_event.is_set() or self._is_browser_dead(browser, relog_page):
+                                                        break
+                                                    # Scan both relog_page and any spawned popup page in context
+                                                    scan_pages = [relog_page] + [cp for cp in context.pages if cp != relog_page and not cp.is_closed()]
+                                                    should_break_attempt = False
+                                                    for sp in scan_pages:
+                                                        try:
+                                                            c_u = (sp.url or "").lower()
+                                                            otp_vis = False
+                                                            try:
+                                                                otp_vis = (
+                                                                    "getuseridforotp" in c_u
+                                                                    or (sp.locator("#otpSpace, #txtOTP").count() > 0 and sp.locator("#otpSpace, #txtOTP").first.is_visible())
+                                                                )
+                                                            except Exception:
+                                                                pass
+                                                            if otp_vis:
+                                                                try:
+                                                                    sp.goto("https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=getHomePage", wait_until="domcontentloaded", timeout=25000)
+                                                                    time.sleep(0.5)
+                                                                    sp.goto(report_url, wait_until="domcontentloaded", timeout=25000)
+                                                                    time.sleep(0.4)
+                                                                except Exception:
+                                                                    pass
+                                                                post_u = (sp.url or "").lower()
+                                                                if "login" not in post_u and "getuseridforotp" not in post_u and "logout" not in post_u:
+                                                                    relog_page = sp
+                                                                    relogin_success = True
+                                                                    break
+                                                                c_u = post_u
+
+                                                            dash_vis = False
+                                                            try:
+                                                                dash_vis = (
+                                                                    sp.locator("xpath=//*[contains(text(), 'Receipt & Disbursement')] | //*[@id='tsryList']").count() > 0
+                                                                    or ("actionflag=gethomepage" in c_u)
+                                                                    or ("actionflag=rnd-paymentorderlist" in c_u)
+                                                                )
+                                                            except Exception:
+                                                                pass
+                                                            if dash_vis and "login" not in c_u and "getuseridforotp" not in c_u and "logout" not in c_u:
+                                                                relog_page = sp
+                                                                relogin_success = True
+                                                                break
+
+                                                            b_txt = ""
+                                                            try:
+                                                                b_txt = (sp.inner_text("body") or "").lower()
+                                                            except Exception:
+                                                                pass
+                                                            if "user is already logged" in b_txt or "already logged" in b_txt or "always make proper logout" in b_txt:
+                                                                self.log("⚡ [Auto Re-login] Portal session lock detected after submit. Clearing lock & retrying...", tag="warning")
+                                                                self._clear_ifmis_server_lock(sp)
+                                                                hit_server_lock = True
+                                                                should_break_attempt = True
+                                                                break
+                                                            if "invalid captcha" in b_txt or "incorrect captcha" in b_txt or "invalid user" in b_txt:
+                                                                self.log("⚠️ [Auto Re-login] Portal rejected CAPTCHA or credentials. Retrying...", tag="failed")
+                                                                should_break_attempt = True
+                                                                break
+                                                        except Exception:
+                                                            pass
+                                                    if relogin_success or should_break_attempt:
+                                                        break
+                                                    time.sleep(0.5)
+                                                if relogin_success:
+                                                    break
+                                                if hit_server_lock:
+                                                    if relog_lock_start is None:
+                                                        relog_lock_start = time.time()
+                                                        continue
+                                                    elapsed_rl = time.time() - relog_lock_start
+                                                    if elapsed_rl < max_relog_lock_s:
+                                                        if not self._wait_out_portal_lock(sm=sm, wait_seconds=20.0, elapsed_s=elapsed_rl, max_wait_s=max_relog_lock_s, prefix="[Auto Re-login] ", check_download_stop=True):
+                                                            break
+                                                        continue
+                                                r_attempt += 1
                                             except Exception as relog_err:
+                                                if hit_server_lock:
+                                                    if relog_lock_start is None:
+                                                        relog_lock_start = time.time()
+                                                        continue
+                                                    elapsed_rl = time.time() - relog_lock_start
+                                                    if elapsed_rl < max_relog_lock_s:
+                                                        if not self._wait_out_portal_lock(sm=sm, wait_seconds=20.0, elapsed_s=elapsed_rl, max_wait_s=max_relog_lock_s, prefix="[Auto Re-login] ", check_download_stop=True):
+                                                            break
+                                                        continue
                                                 self.log(f"[Auto Re-login] Attempt {r_attempt + 1} failed: {relog_err}. Retrying in 5 seconds...", tag="failed")
+                                                r_attempt += 1
                                                 time.sleep(5)
 
-                                        if relogin_success:
-                                            try:
-                                                context.storage_state(path=storage_state_path)
-                                                self.log("✅ [Auto Re-login] Fresh session cookies secured! Resuming worker threads...", tag="success")
-                                            except Exception as st_err:
-                                                self.log(f"Warning saving refreshed state: {st_err}")
-                                        else:
-                                            self.log("🚨 [Auto Re-login] Could not re-authenticate after multiple attempts.", tag="failed")
+                                        with getattr(self, "relogin_lock", threading.Lock()):
+                                            if relogin_success:
+                                                try:
+                                                    page = relog_page
+                                                    self.active_page = page
+                                                    self.set_page_title(page)
+                                                    if sm:
+                                                        sm._page = page
+                                                        sm._set_status("active", "IFMIS POL session recovered via Auto Re-login")
+                                                    self._persist_session_cookies(sm, context, storage_state_path)
+                                                    self.last_login_time = time.time()
+                                                    self.session_expired = False
+                                                    self.relogin_succeeded = True
+                                                    self.session_generation = getattr(self, "session_generation", 0) + 1
+                                                    self.log("✅ [Auto Re-login] Fresh session cookies secured! Resuming worker threads...", tag="success")
+                                                except Exception as st_err:
+                                                    self.relogin_succeeded = False
+                                                    self.session_expired = True
+                                                    self.download_stop_event.set()
+                                                    self.log(f"Warning saving refreshed state: {st_err}", tag="failed")
+                                            else:
+                                                self.relogin_succeeded = False
+                                                self.session_expired = True
+                                                self.download_stop_event.set()
+                                                self.log("🚨 [Auto Re-login] Could not re-authenticate after multiple attempts. Stopping workers cleanly.", tag="failed")
 
-                                        self.needs_relogin = False
+                                            self.needs_relogin = False
 
                                     time.sleep(1)
                                             
@@ -2618,6 +3118,7 @@ class ReportAutomationGUI(QMainWindow):
 
                                 if self.download_stop_event.is_set():
                                     self.log("🛑 Download process stopped by user.", tag="failed")
+                                    self._ui_completed_emitted = True
                                     def _enable_ui_stopped():
                                         self.btn_run.configure(state="normal", text="Start Download")
                                         if self.failed_ddos_list:
@@ -2632,6 +3133,7 @@ class ReportAutomationGUI(QMainWindow):
                                     if self.failed_ddos_list:
                                         unique_failed = list(set(self.failed_ddos_list))
                                         self.log(f"⚠️ Warning: {len(unique_failed)} DDO(s) Failed.", tag="failed")
+                                        self._ui_completed_emitted = True
 
                                         def _enable_ui_retry():
                                             self.failed_ddos_list = unique_failed
@@ -2640,12 +3142,17 @@ class ReportAutomationGUI(QMainWindow):
                                             self.btn_stop.setEnabled(False)
                                         self.after(0, _enable_ui_retry)
 
-                                        self.log("🔄 Automatically triggering 'Retry Failed' in 5 seconds...")
-                                        self.current_action = "WAIT"
-                                        self.after(5000, self.trigger_retry_phase)
-                                        continue
+                                        if getattr(self, "auto_retry_count", 0) < 1:
+                                            self.auto_retry_count = getattr(self, "auto_retry_count", 0) + 1
+                                            self.log("🔄 Automatically triggering 'Retry Failed' in 5 seconds...")
+                                            self.current_action = "WAIT"
+                                            self.after(5000, self.trigger_retry_phase)
+                                            continue
+                                        else:
+                                            self.log("⚠️ Automatic retry limit reached. Use 'Retry Failed' manually if needed.", tag="warning")
                                     else:
                                         self.log("✨ 100% SUCCESS RATE! Task Completed.", tag="success")
+                                        self._ui_completed_emitted = True
                                         def _enable_ui_success():
                                             self.failed_ddos_list = []
                                             self.btn_run.configure(state="normal", text="Start Download")
@@ -2657,18 +3164,13 @@ class ReportAutomationGUI(QMainWindow):
                             self.log(f"❌ Major Interruption: {err_str}", tag="failed")
                             
                             # Check if browser is closed/lost
-                            browser_closed = True
-                            try:
-                                if not page.is_closed() and browser.is_connected():
-                                    browser_closed = False
-                            except Exception:
-                                pass
-                                
+                            browser_closed = self._is_browser_dead(browser, page)
                             if browser_closed:
                                 self.log("⚠️ Browser session is dead or closed. Cleaning up...", tag="failed")
                                 return
                             
                             self.log("🔄 Browser kept open. Re-enabling UI...")
+                            self._ui_completed_emitted = True
                             def _enable_ui_fallback():
                                 self.btn_run.configure(state="normal", text="Start Download")
                                 if self.failed_ddos_list:
@@ -2676,17 +3178,18 @@ class ReportAutomationGUI(QMainWindow):
                                 self.btn_stop.setEnabled(False)
                             self.after(0, _enable_ui_fallback)
                             
-                        # Check if session expired or browser closed during download
-                        browser_closed = True
+                        # Keep session alive in WAIT with heartbeat unless browser died or IFMIS actually logged out
+                        self.keep_browser_minimized_flag = False
+                        browser_closed = self._is_browser_dead(browser, page)
                         session_expired = True
-                        try:
-                            if not page.is_closed() and browser.is_connected():
-                                browser_closed = False
-                                current_url = page.url
-                                if "login" not in current_url.lower() and "session" not in current_url.lower() and "actionflag=rnd-paymentorderlist" in current_url.lower():
+                        if not browser_closed:
+                            try:
+                                current_url = (page.url or "").lower()
+                                has_login_box = page.locator("input[name='j_username']").count() > 0
+                                if "ifms.htm" in current_url and "login" not in current_url and "logout" not in current_url and not has_login_box:
                                     session_expired = False
-                        except Exception:
-                            pass
+                            except Exception:
+                                pass
 
                         if browser_closed or session_expired:
                             if browser_closed:
@@ -2695,6 +3198,26 @@ class ReportAutomationGUI(QMainWindow):
                                 self.log("⚠️ IFMIS Portal logged out during download. Cleaning up...", tag="failed")
                             return
 
+                        keep_alive = bool(getattr(self, "keep_alive", True))
+                        if not keep_alive:
+                            self.log("🚪 Heartbeat/Keep-Alive OFF — logging out safely after batch...", tag="info")
+                            if sm:
+                                try:
+                                    sm.on_batch_finished(keep_alive=False, log_cb=lambda m, lvl="info": self.log(m, tag="success" if lvl == "success" else "normal"))
+                                except Exception:
+                                    pass
+                            else:
+                                self.safe_logout_session(page)
+                            return
+
+                        self.is_session_active = True
+                        self.last_login_time = time.time()
+                        self._persist_session_cookies(sm, context)
+                        if sm:
+                            try:
+                                sm.on_batch_finished(keep_alive=True, log_cb=lambda m, lvl="info": self.log(m, tag="success" if lvl == "success" else "normal"))
+                            except Exception:
+                                pass
                         self.current_action = "WAIT"
 
         except Exception as e:
@@ -2704,7 +3227,11 @@ class ReportAutomationGUI(QMainWindow):
             def _cleanup():
                 self.stop_browser_monitor = True
                 self.active_browser = None
-                self.btn_run.configure(state="normal", text="Start Download")
+                self.active_page = None
+                if not getattr(self, '_ui_completed_emitted', False):
+                    self.btn_run.configure(state="normal", text="Start Download")
+                else:
+                    self.btn_run.setEnabled(True)
                 self.btn_fetch_ddo.configure(state="normal", text="Fetch DDO from IFMIS")
                 self.btn_fetch_local_ddo.configure(state="normal")
                 self.btn_treasury.configure(state="normal")
@@ -2787,19 +3314,71 @@ class ReportAutomationGUI(QMainWindow):
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/120.0.0.0'
         })
 
-        # Load session cookies from storage state
-        cookies_loaded = False
-        try:
+        # Track cookie generation so workers automatically sync when auto re-login refreshes cookies
+        local_gen = getattr(self, "session_generation", 0)
+
+        def _reload_worker_cookies(sess):
             with open(storage_state_path, "r", encoding="utf-8") as f:
                 state = json.load(f)
             cookies = state.get("cookies", [])
+            sess.cookies.clear()
             for c in cookies:
-                s.cookies.set(
+                sess.cookies.set(
                     c["name"],
                     c["value"],
                     domain=c.get("domain", "ifmisprod.mptreasury.gov.in"),
                     path=c.get("path", "/")
                 )
+
+        def _is_ifmis_response_expired(resp_obj):
+            if resp_obj is None:
+                return False
+            r_url = (getattr(resp_obj, "url", "") or "").lower()
+            txt = getattr(resp_obj, "text", "") or ""
+            txt_low = txt.lower()
+            return (
+                "login" in r_url
+                or "logout" in r_url
+                or "session" in r_url
+                or "getuseridforotp" in r_url
+                or "j_username" in txt
+                or "openloginwindow" in txt_low
+                or "always make proper logout" in txt_low
+                or "user is already logged" in txt_low
+            )
+
+        def _wait_and_refresh_session(req_gen):
+            triggered_relogin = False
+            with getattr(self, "relogin_lock", threading.Lock()):
+                if getattr(self, "session_generation", 0) == req_gen:
+                    if not getattr(self, "needs_relogin", False):
+                        self.relogin_succeeded = False
+                        self.needs_relogin = True
+                        triggered_relogin = True
+
+            if triggered_relogin:
+                self.log(f"[Thread {thread_id}] Session expired on IFMS portal. Initiating auto re-authentication...", tag="warning")
+
+            while getattr(self, "needs_relogin", False) and not self.abort_event.is_set() and not self.download_stop_event.is_set():
+                time.sleep(0.5)
+
+            if self.abort_event.is_set() or self.download_stop_event.is_set():
+                return False, "Stopped during session recovery"
+
+            if getattr(self, "session_generation", 0) <= req_gen and not getattr(self, "relogin_succeeded", False):
+                return False, "Session expired and auto re-authentication failed"
+
+            try:
+                _reload_worker_cookies(s)
+                self.log(f"[Thread {thread_id}] Cookies refreshed! Resuming {ddo_clean}...", tag="success")
+            except Exception as refresh_err:
+                self.log(f"[Thread {thread_id}] Warning refreshing cookies: {refresh_err}")
+            return True, ""
+
+        # Load session cookies from storage state
+        cookies_loaded = False
+        try:
+            _reload_worker_cookies(s)
             cookies_loaded = True
         except Exception as e:
             self.log(f"[Thread {thread_id}] Fatal: Failed to load authenticated cookies: {str(e)}", tag="failed")
@@ -2859,29 +3438,44 @@ class ReportAutomationGUI(QMainWindow):
 
             if not ddo_cache:
                 fetched_cache = {}
-                for t_code in [tsry_code, loc_code]:
-                    if not t_code:
-                        continue
-                    try:
-                        ddo_url = f"https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=getDDOListForSelectedTO&tsryLocationCode={t_code}"
-                        headers_ddo = {
-                            "Referer": "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=rnd-paymentOrderListForAG&elementId=10072358"
-                        }
-                        resp_ddo = s.post(ddo_url, data=f"ifms.htm?actionFlag=getDDOListForSelectedTO&tsryLocationCode={t_code}", headers=headers_ddo, timeout=45)
-                        if resp_ddo.status_code == 200:
-                            xml_nodes = re.findall(r'<ONE>(.*?)</ONE>', resp_ddo.text, re.DOTALL | re.IGNORECASE)
-                            for text_val in xml_nodes:
-                                parts_xml = [p.strip() for p in text_val.split("~")]
-                                if len(parts_xml) >= 4:
-                                    opt_val = f"{parts_xml[0]}-{parts_xml[1]}"
-                                    opt_text = f"{parts_xml[2]}-{parts_xml[3]}"
-                                    ddo_code_only = parts_xml[0].strip()
-                                    fetched_cache[ddo_code_only] = opt_val
-                                    fetched_cache[opt_text] = opt_val
-                            if fetched_cache:
-                                break
-                    except Exception:
-                        pass
+                for ddo_fetch_try in range(2):
+                    ddo_expired = False
+                    for t_code in [tsry_code, loc_code]:
+                        if not t_code:
+                            continue
+                        try:
+                            cur_gen = getattr(self, "session_generation", 0)
+                            if cur_gen != local_gen:
+                                _reload_worker_cookies(s)
+                                local_gen = cur_gen
+                            ddo_url = f"https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=getDDOListForSelectedTO&tsryLocationCode={t_code}"
+                            headers_ddo = {
+                                "Referer": "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=rnd-paymentOrderListForAG&elementId=10072358"
+                            }
+                            resp_ddo = s.post(ddo_url, data=f"ifms.htm?actionFlag=getDDOListForSelectedTO&tsryLocationCode={t_code}", headers=headers_ddo, timeout=45)
+                            if resp_ddo.status_code == 200:
+                                if _is_ifmis_response_expired(resp_ddo):
+                                    ddo_expired = True
+                                    ok_rec, _ = _wait_and_refresh_session(local_gen)
+                                    local_gen = getattr(self, "session_generation", 0)
+                                    if not ok_rec:
+                                        break
+                                    break
+                                xml_nodes = re.findall(r'<ONE>(.*?)</ONE>', resp_ddo.text, re.DOTALL | re.IGNORECASE)
+                                for text_val in xml_nodes:
+                                    parts_xml = [p.strip() for p in text_val.split("~")]
+                                    if len(parts_xml) >= 4:
+                                        opt_val = f"{parts_xml[0]}-{parts_xml[1]}"
+                                        opt_text = f"{parts_xml[2]}-{parts_xml[3]}"
+                                        ddo_code_only = parts_xml[0].strip()
+                                        fetched_cache[ddo_code_only] = opt_val
+                                        fetched_cache[opt_text] = opt_val
+                                if fetched_cache:
+                                    break
+                        except Exception:
+                            pass
+                    if fetched_cache or not ddo_expired or self.abort_event.is_set() or self.download_stop_event.is_set():
+                        break
                 
                 with self.global_ddo_cache_lock:
                     if fetched_cache:
@@ -2951,55 +3545,55 @@ class ReportAutomationGUI(QMainWindow):
             import time
 
             max_attempts = 2
-            for attempt in range(max_attempts):
+            attempt = 0
+            reauth_retries = 0
+            max_reauth_retries = 3
+            while attempt < max_attempts:
                 while hasattr(self, 'pause_event') and not self.pause_event.is_set() and not self.abort_event.is_set() and not self.download_stop_event.is_set():
                     time.sleep(0.2)
 
+                while getattr(self, 'needs_relogin', False) and not self.abort_event.is_set() and not self.download_stop_event.is_set():
+                    time.sleep(0.5)
+
                 if self.abort_event.is_set() or self.download_stop_event.is_set():
                     break
+
+                cur_gen = getattr(self, "session_generation", 0)
+                if cur_gen != local_gen:
+                    try:
+                        _reload_worker_cookies(s)
+                        local_gen = cur_gen
+                    except Exception:
+                        pass
+
+                req_gen = local_gen
                 try:
                     if attempt > 0:
                         self.log(f"[Thread {thread_id}] Retrying request for {ddo_clean} (Attempt {attempt + 1}/{max_attempts})...")
                     resp = s.post(post_url, data=payload, headers=headers, timeout=180)
                     if resp.status_code == 200:
                         html_content = resp.text
-                        
-                        # Detect session expiration (auto re-login & resume without stopping workers)
-                        if "login" in resp.url.lower() or "session" in resp.url.lower() or "j_username" in html_content:
-                            self.log(f"[Thread {thread_id}] Session expired on IFMS portal. Initiating auto re-authentication...", tag="warning")
-                            task_queue.put(task)  # Re-queue task safely so no task is lost
-                            
-                            with getattr(self, 'relogin_lock', threading.Lock()):
-                                self.needs_relogin = True
+                        html_low = html_content.lower()
 
-                            # Worker thread pauses safely while Playwright refreshes session
-                            while getattr(self, 'needs_relogin', False) and not self.abort_event.is_set() and not self.download_stop_event.is_set():
-                                time.sleep(1)
-
-                            if self.abort_event.is_set() or self.download_stop_event.is_set():
+                        # Detect session expiration (synchronize auto re-login & retry cleanly in-place)
+                        if _is_ifmis_response_expired(resp):
+                            ok_rec, rec_err = _wait_and_refresh_session(req_gen)
+                            local_gen = getattr(self, "session_generation", 0)
+                            if not ok_rec:
+                                err_msg = rec_err
                                 break
 
-                            # Reload fresh cookies from session_state.json
-                            try:
-                                with open(storage_state_path, "r", encoding="utf-8") as f:
-                                    state = json.load(f)
-                                cookies = state.get("cookies", [])
-                                for c in cookies:
-                                    s.cookies.set(
-                                        c["name"],
-                                        c["value"],
-                                        domain=c.get("domain", "ifmisprod.mptreasury.gov.in"),
-                                        path=c.get("path", "/")
-                                    )
-                                self.log(f"[Thread {thread_id}] Cookies refreshed! Resuming task...", tag="success")
-                            except Exception as refresh_err:
-                                self.log(f"[Thread {thread_id}] Warning refreshing cookies: {refresh_err}")
-                            break
+                            reauth_retries += 1
+                            if reauth_retries > max_reauth_retries:
+                                err_msg = "Exceeded session recovery retry limit"
+                                break
+                            continue
 
                         # Detect no record found (retry to verify before declaring permanently skipped)
-                        if any(k in html_content for k in ["No Record Found", "No records found", "No Record(s)? Found"]) or "no records found" in html_content.lower():
+                        if any(k in html_content for k in ["No Record Found", "No records found", "No Record(s)? Found"]) or "no records found" in html_low:
                             if attempt < max_attempts - 1:
                                 self.log(f"[Thread {thread_id}] 'No Record Found' returned for {ddo_clean} (Attempt {attempt + 1}/{max_attempts}). Retrying to verify...")
+                                attempt += 1
                                 time.sleep(2)
                                 continue
 
@@ -3076,12 +3670,14 @@ class ReportAutomationGUI(QMainWindow):
                 except requests.exceptions.Timeout as te:
                     err_msg = f"Read timed out (attempt {attempt + 1}/{max_attempts})"
                     self.log(f"[Thread {thread_id}] Warning: Request timed out for {ddo_clean} (Attempt {attempt + 1}).")
-                    if attempt < max_attempts - 1:
+                    attempt += 1
+                    if attempt < max_attempts:
                         time.sleep(3)
                 except Exception as e:
                     err_msg = str(e).split('\n')[0][:80]
                     self.log(f"[Thread {thread_id}] Warning: Error for {ddo_clean} (Attempt {attempt + 1}): {err_msg}")
-                    if attempt < max_attempts - 1:
+                    attempt += 1
+                    if attempt < max_attempts:
                         time.sleep(3)
 
             if not task_success and not task_skipped:
@@ -3209,16 +3805,26 @@ class ReportAutomationGUI(QMainWindow):
         self.keep_browser_minimized_flag = False
         
         self.download_stop_event.clear()
-        session_age = time.time() - getattr(self, 'last_login_time', 0)
-        is_active = getattr(self, 'is_session_active', False) and getattr(self, 'active_browser', None) and session_age <= 420
+        if not self.download_params.get("is_retry", False):
+            self.auto_retry_count = 0
+        try:
+            session_age = time.time() - getattr(self, 'last_login_time', 0)
+            br = getattr(self, 'active_browser', None)
+            br_alive = bool(br and br.is_connected()) if br else False
+        except Exception:
+            session_age = 999999
+            br_alive = False
+        is_active = getattr(self, 'is_session_active', False) and br_alive and session_age <= 1800
 
         if is_active:
-            self.log(f"⚡ Active IFMS browser session found ({int(session_age)}s old < 7 min). Bypassing login phase and starting download...", tag="success")
+            self.log(f"⚡ Active IFMS browser session found ({int(session_age)}s old). Bypassing login phase and starting download...", tag="success")
             self.current_action = "DOWNLOAD"
             self.action_event.set()
         else:
-            if getattr(self, 'is_session_active', False) and session_age > 420:
-                self.log("⚠️ Active session is older than 7 minutes. Initiating fresh login...", tag="warning")
+            if getattr(self, 'is_session_active', False) and not br_alive:
+                self.log("⚠️ Previous browser session closed. Initiating fresh login...", tag="warning")
+            elif getattr(self, 'is_session_active', False) and session_age > 1800:
+                self.log("⚠️ Active session expired. Initiating fresh login...", tag="warning")
             self.is_session_active = False
             self.abort_event.clear()
             self.action_event = threading.Event()
@@ -3447,26 +4053,6 @@ class ReportAutomationGUI(QMainWindow):
             })
 
             self.trigger_download_phase(self.download_params)
-        
-        self.disable_all_ui()
-        self.btn_run.configure(text="Retrying...")
-        self.btn_stop.setEnabled(True)
-        
-        self.save_credentials()
-        self.keep_browser_minimized_flag = False
-        
-        self.download_stop_event.clear()
-        if getattr(self, 'is_session_active', False):
-            self.current_action = "DOWNLOAD"
-            self.action_event.set()
-        else:
-            self.abort_event.clear()
-            self.action_event = threading.Event()
-            self.action_event.clear()
-            self.current_action = "DOWNLOAD"
-            self.log("Launching browser for Login & Download...")
-            self.start_browser_minimized_monitor()
-            threading.Thread(target=self._playwright_state_machine, args=(user, pwd), daemon=True).start()
 
     def trigger_stop_download(self):
         self.log("Stopping active downloading process...", tag="failed")

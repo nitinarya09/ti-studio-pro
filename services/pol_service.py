@@ -1008,22 +1008,42 @@ class POLService:
     def fetch_ddo_from_ifms(self, config):
         try:
             import n5
-            
+            import time
+
+            # Reuse active connected session instead of killing browser & orphaning IFMIS lock
+            if (
+                self._downloader_runner
+                and getattr(self._downloader_runner, 'is_session_active', False)
+                and self._downloader_runner._is_browser_alive_safe()
+            ):
+                runner = self._downloader_runner
+                runner.current_treasury = config.get("treasury", "")
+                runner.entry_user.val = config.get("operator", "")
+                runner.entry_pwd.val = config.get("password", "")
+                runner.abort_event.clear()
+                runner.download_stop_event.clear()
+                runner.current_action = "REFETCH"
+                runner.action_event.set()
+                runner.log("⚡ Reusing active IFMS browser session to fetch DDOs...", tag="success")
+                return {"status": "started"}
+
             if self._downloader_runner:
                 try:
                     self._downloader_runner.download_stop_event.set()
                     self._downloader_runner.abort_event.set()
-                    if self._downloader_runner.active_browser:
-                        self._downloader_runner.active_browser.close()
+                    if hasattr(self._downloader_runner, 'action_event'):
+                        self._downloader_runner.action_event.set()
+                    # Never call active_browser.close() from RPC thread (Playwright greenlet affinity)
+                    time.sleep(0.4)
                 except Exception:
                     pass
-            
+
             self._downloader_runner = PlaywrightBridgeRunner(self.api, config)
             self._downloader_runner.current_action = "FETCH"
-            
+
             user = config.get("operator", "")
             pwd = config.get("password", "")
-            
+
             thread = threading.Thread(
                 target=n5.ReportAutomationGUI._playwright_state_machine,
                 args=(self._downloader_runner, user, pwd),
@@ -1037,11 +1057,19 @@ class POLService:
     def start_pol_download(self, config):
         try:
             import n5
-            
+            import time
+
             excel_tasks = config.get("excel_tasks")
-            
-            if self._downloader_runner and getattr(self._downloader_runner, 'is_session_active', False):
+
+            has_live_session = (
+                self._downloader_runner
+                and getattr(self._downloader_runner, 'is_session_active', False)
+                and self._downloader_runner._is_browser_alive_safe()
+            )
+            if has_live_session:
                 runner = self._downloader_runner
+                runner.entry_user.val = config.get("operator", "") or runner.entry_user.val
+                runner.entry_pwd.val = config.get("password", "") or runner.entry_pwd.val
                 if not excel_tasks:
                     from_date_raw = config.get("date_from", "")
                     to_date_raw = config.get("date_to", "")
@@ -1056,13 +1084,15 @@ class POLService:
                     try:
                         self._downloader_runner.download_stop_event.set()
                         self._downloader_runner.abort_event.set()
-                        if self._downloader_runner.active_browser:
-                            self._downloader_runner.active_browser.close()
+                        if hasattr(self._downloader_runner, 'action_event'):
+                            self._downloader_runner.action_event.set()
+                        # Never call active_browser.close() from RPC thread (Playwright greenlet affinity)
+                        time.sleep(0.4)
                     except Exception:
                         pass
                 self._downloader_runner = PlaywrightBridgeRunner(self.api, config)
                 runner = self._downloader_runner
-            
+
             if excel_tasks:
                 runner.excel_tasks = excel_tasks
                 runner.download_params = {
@@ -1071,20 +1101,17 @@ class POLService:
                 }
             else:
                 runner.excel_tasks = None
-                all_ddos = runner.live_ddos_list
-                if not all_ddos:
-                    local_ddos = runner.load_ddos_from_local(config.get("treasury", ""))
-                    all_ddos = local_ddos
-                    
-                selected_ddos_full = []
-                for ddo_str in all_ddos:
-                    code = ddo_str.split('-')[0].strip() if '-' in ddo_str else ddo_str.strip()
-                    if code in config.get("ddo_list", []):
-                        selected_ddos_full.append(ddo_str)
-                        
+                selected_ddos_full = self._resolve_selected_ddos(runner, config)
+
+                if not selected_ddos_full:
+                    err_msg = "No matching DDOs found for the selected treasury. Please re-fetch DDOs and try again."
+                    runner.log(f"❌ Error: {err_msg}", tag="failed")
+                    self._push_call("onDownloadError", {"message": err_msg})
+                    return {"error": err_msg}
+
                 runner.ddo_checkboxes = {ddo: MockQtWidget(True) for ddo in selected_ddos_full}
                 runner.ddo_widgets = {ddo: MockQtWidget() for ddo in selected_ddos_full}
-                
+
                 clean_treasury = config.get("treasury", "").split("-")[-1].replace(" Treasury", "").replace(" TREASURY", "").replace(" District", "").replace(" Office", "").strip()
                 runner.download_params = {
                     "ddos": selected_ddos_full,
@@ -1095,22 +1122,24 @@ class POLService:
                     "treasury_name": config.get("treasury", ""),
                     "is_retry": False
                 }
-            
+
             user = config.get("operator", "")
             pwd = config.get("password", "")
-            
-            runner.current_action = "DOWNLOAD"
+
+            runner.abort_event.clear()
             runner.download_stop_event.clear()
+            runner.keep_alive = bool(config.get("keep_alive", True))
+            runner.current_action = "DOWNLOAD"
             runner.action_event.set()
-            
-            if not getattr(runner, 'is_session_active', False):
+
+            if not has_live_session:
                 thread = threading.Thread(
                     target=n5.ReportAutomationGUI._playwright_state_machine,
                     args=(runner, user, pwd),
                     daemon=True
                 )
                 thread.start()
-            
+
             return {"status": "started"}
         except Exception as e:
             return {"error": str(e)}
@@ -1121,9 +1150,14 @@ class POLService:
                 if hasattr(self._downloader_runner, 'pause_event'):
                     self._downloader_runner.pause_event.set()
                 self._downloader_runner.download_stop_event.set()
-                self._downloader_runner.abort_event.set()
+                keep_alive = bool(getattr(self._downloader_runner, 'keep_alive', True))
+                cur_action = str(getattr(self._downloader_runner, 'current_action', '') or '').upper()
+                if (not keep_alive) or (cur_action in ('FETCH', 'REFETCH', 'LOGIN', '')):
+                    self._downloader_runner.abort_event.set()
+                if hasattr(self._downloader_runner, 'action_event'):
+                    self._downloader_runner.action_event.set()
                 # Never close active_browser from an RPC thread (Playwright greenlet affinity):
-                # the worker thread checks download_stop_event/abort_event and closes its own browser.
+                # the worker thread checks download_stop_event/abort_event and manages cleanup/WAIT.
             except Exception as stop_err:
                 print(f"[POLService] Warning signaling download stop: {stop_err}")
             return True
@@ -1140,6 +1174,98 @@ class POLService:
             self._downloader_runner.resume_pol_download()
             return {"status": "resumed"}
         return {"error": "No active downloader session."}
+
+    def get_pol_download_dir(self):
+        """Resolve the active POL downloads directory on disk."""
+        target = ""
+        try:
+            target = self.api.workspace._get_treasury_dir() or ""
+        except Exception:
+            target = ""
+        if not target:
+            target = self._settings.get("downloader_folder", "")
+        if not target:
+            target = os.path.join(self.api._base_dir, "downloads")
+        return target
+
+    def open_pol_download_folder(self):
+        """Open the active POL downloads directory in File Explorer (Desktop mode)."""
+        target = self.get_pol_download_dir()
+        if target:
+            os.makedirs(target, exist_ok=True)
+            if os.path.exists(target):
+                self.api.open_file(target)
+                return {"status": "opened", "path": target}
+        return {"error": "Downloads folder not found"}
+
+    def get_pol_session_status(self):
+        """Return live POL / IFMIS portal session status including heartbeat state."""
+        try:
+            from services.voucher_session_manager import session_manager
+            session_manager.sync_storage_paths(self._settings)
+            st = session_manager.get_status()
+            runner = self._downloader_runner
+            if runner and getattr(runner, "is_session_active", False) and runner._is_browser_alive_safe():
+                st["browser_alive"] = True
+                if st.get("status") in ("idle", "logged_out"):
+                    st["status"] = "active"
+            return st
+        except Exception as e:
+            return {"status": "idle", "error": str(e)}
+
+    def logout_pol_session(self):
+        """Safely stop any active POL session and log out on IFMIS to release portal lock."""
+        try:
+            if self._downloader_runner:
+                try:
+                    if hasattr(self._downloader_runner, "pause_event"):
+                        self._downloader_runner.pause_event.set()
+                    self._downloader_runner.download_stop_event.set()
+                    self._downloader_runner.abort_event.set()
+                    if hasattr(self._downloader_runner, "action_event"):
+                        self._downloader_runner.action_event.set()
+                    self._downloader_runner.is_session_active = False
+                except Exception:
+                    pass
+            from services.voucher_session_manager import session_manager
+            session_manager.sync_storage_paths(self._settings)
+            def _log_cb(msg, lvl="info"):
+                if self._downloader_runner:
+                    self._downloader_runner.log(msg, tag="success" if lvl == "success" else ("failed" if lvl == "error" else "normal"))
+            ok = session_manager.safe_logout(log_cb=_log_cb, silent=False)
+            return {"status": "logged_out" if ok else "error"}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def _resolve_selected_ddos(self, runner, config):
+        """Resolve full 'code-name' DDO labels from live list, local ddo.txt, or payload fallback."""
+        all_ddos = list(getattr(runner, "live_ddos_list", None) or [])
+        treasury = config.get("treasury", "")
+        if not all_ddos and treasury:
+            all_ddos = runner.load_ddos_from_local(treasury)
+        if not all_ddos and treasury:
+            all_ddos = [
+                f"{d['code']}-{d['name']}" if d.get("name") else d["code"]
+                for d in (self.get_ddo_list(treasury) or [])
+                if d.get("code")
+            ]
+        if not all_ddos and config.get("ddo_full_list"):
+            all_ddos = list(config.get("ddo_full_list") or [])
+
+        selected_ddos_full = []
+        requested_codes = {
+            (str(c).split("-")[0].strip() if "-" in str(c) else str(c).strip())
+            for c in (config.get("ddo_list") or [])
+            if str(c).strip()
+        }
+        for ddo_str in all_ddos:
+            code = ddo_str.split("-")[0].strip() if "-" in ddo_str else ddo_str.strip()
+            if code in requested_codes:
+                selected_ddos_full.append(ddo_str)
+
+        if not selected_ddos_full and config.get("ddo_full_list"):
+            selected_ddos_full = [str(s).strip() for s in config.get("ddo_full_list") if str(s).strip()]
+        return selected_ddos_full
 
     @staticmethod
     def _normalize_sna_val(type_value) -> str:
@@ -1195,8 +1321,12 @@ class POLService:
                 # Only replace the DDO list when the caller supplied one; otherwise keep the
                 # full "code - name" entries captured by the original download.
                 if config.get("ddo_list"):
-                    update["ddos"] = config.get("ddo_list", [])
+                    resolved_ddos = self._resolve_selected_ddos(runner, config)
+                    update["ddos"] = resolved_ddos or config.get("ddo_list", [])
 
+                runner.keep_alive = bool(config.get("keep_alive", getattr(runner, "keep_alive", True)))
+                runner.abort_event.clear()
+                runner.download_stop_event.clear()
                 runner.download_params.update(update)
 
             thread = threading.Thread(
@@ -1233,12 +1363,18 @@ class POLService:
                               .replace(" Treasury", "").replace(" TREASURY", "")
                               .replace(" District", "").replace(" Office", "").strip())
 
+            is_excel = bool(config.get("excel_tasks"))
+            resolved_ddos = [] if is_excel else (self._resolve_selected_ddos(runner, config) or config.get("ddo_list", []))
+            runner.keep_alive = bool(config.get("keep_alive", getattr(runner, "keep_alive", True)))
+            runner.abort_event.clear()
+            runner.download_stop_event.clear()
+
             runner.download_params = {
                 "operator": operator,
                 "password": password,
-                "is_excel": bool(config.get("excel_tasks")),
+                "is_excel": is_excel,
                 "excel_tasks": config.get("excel_tasks", []),
-                "ddos": config.get("ddo_list", []),
+                "ddos": resolved_ddos,
                 "from_date": from_date,
                 "to_date": to_date,
                 "type": sna_val,
@@ -1388,6 +1524,7 @@ class PlaywrightBridgeRunner:
         self.live_ddos_list = []
         self.failed_ddos_list = []
         self.excel_tasks = None
+        self.download_params = {}
         
         self.global_downloaded_count = 0
         self.global_skipped_count = 0
@@ -1395,6 +1532,11 @@ class PlaywrightBridgeRunner:
         self.global_step_counter = 0
         self.global_total_steps = 0
         self.session_expired = False
+        self.needs_relogin = False
+        self.relogin_succeeded = False
+        self.session_generation = 0
+        self.auto_retry_count = 0
+        self.relogin_lock = threading.Lock()
         
         self.stats_lock = threading.Lock()
         self.abort_event = threading.Event()
@@ -1459,6 +1601,18 @@ class PlaywrightBridgeRunner:
         
         self.api._push_call("onDDOsFetchedFromIFMS", parsed_ddos)
 
+    def _is_browser_alive_safe(self):
+        try:
+            br = getattr(self, "active_browser", None)
+            pg = getattr(self, "active_page", None)
+            if not br or not br.is_connected():
+                return False
+            if pg is not None and pg.is_closed():
+                return False
+            return True
+        except Exception:
+            return False
+
     def set_page_title(self, page): pass
     def maximize_browser_window(self): pass
     def start_browser_minimized_monitor(self): pass
@@ -1473,6 +1627,15 @@ try:
     PlaywrightBridgeRunner.trigger_retry_phase = n5.ReportAutomationGUI.trigger_retry_phase
     PlaywrightBridgeRunner.update_selected_count = n5.ReportAutomationGUI.update_selected_count
     PlaywrightBridgeRunner.save_credentials = n5.ReportAutomationGUI.save_credentials
+    PlaywrightBridgeRunner._resolve_ddo_file_path = n5.ReportAutomationGUI._resolve_ddo_file_path
+    PlaywrightBridgeRunner._get_pol_session_manager = n5.ReportAutomationGUI._get_pol_session_manager
+    PlaywrightBridgeRunner._is_browser_dead = n5.ReportAutomationGUI._is_browser_dead
+    PlaywrightBridgeRunner._clear_ifmis_server_lock = n5.ReportAutomationGUI._clear_ifmis_server_lock
+    PlaywrightBridgeRunner._persist_session_cookies = n5.ReportAutomationGUI._persist_session_cookies
+    PlaywrightBridgeRunner._locate_login_page = n5.ReportAutomationGUI._locate_login_page
+    PlaywrightBridgeRunner._wait_out_portal_lock = n5.ReportAutomationGUI._wait_out_portal_lock
+    PlaywrightBridgeRunner._send_playwright_heartbeat = n5.ReportAutomationGUI._send_playwright_heartbeat
+    PlaywrightBridgeRunner.safe_logout_session = n5.ReportAutomationGUI.safe_logout_session
     PlaywrightBridgeRunner.load_ddos_from_local = n5.ReportAutomationGUI.load_ddos_from_local
     PlaywrightBridgeRunner.disable_all_ui = n5.ReportAutomationGUI.disable_all_ui
     PlaywrightBridgeRunner.enable_download_ui = n5.ReportAutomationGUI.enable_download_ui

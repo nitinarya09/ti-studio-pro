@@ -68,6 +68,7 @@ class VoucherSessionManager:
         self._heartbeat_thread: Optional[threading.Thread] = None
         self._heartbeat_stop_event = threading.Event()
         self._heartbeat_interval = 40.0  # seconds
+        self._heartbeat_http_only = False
 
         self._reauth_lock = threading.Lock()
         self._last_reauth_time = 0.0
@@ -216,7 +217,8 @@ class VoucherSessionManager:
         return False
 
     # ── Heartbeat Mechanism ───────────────────────────────────────────────
-    def _start_heartbeat(self):
+    def _start_heartbeat(self, http_only: bool = False):
+        self._heartbeat_http_only = bool(http_only)
         if self._heartbeat_thread and self._heartbeat_thread.is_alive():
             return
         self._heartbeat_stop_event.clear()
@@ -224,21 +226,21 @@ class VoucherSessionManager:
         def heartbeat_worker():
             while not self._heartbeat_stop_event.is_set():
                 try:
-                    if self._page and not self._page.is_closed() and self.is_browser_alive():
-                        # Execute client-side keepalive and timer resets
+                    if not getattr(self, "_heartbeat_http_only", False) and self._page and not self._page.is_closed() and self.is_browser_alive():
+                        # Execute client-side keepalive and timer resets on Playwright page only when dedicated thread owns it
                         self._page.evaluate("""() => {
                             try { if (typeof resetTimer === 'function') resetTimer(); } catch(e){}
                             try { if (typeof extendSession === 'function') extendSession(); } catch(e){}
                             try { if (typeof keepAlive === 'function') keepAlive(); } catch(e){}
                             try {
-                                fetch(window.location.href, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+                                fetch('ifms.htm?actionFlag=getHomePage', { method: 'GET', cache: 'no-store' }).catch(() => {});
                             } catch(e){}
                         }""")
                         self._set_status("active", "Heartbeat tick successful")
                     elif self._http_session:
-                        # Fallback HTTP ping
+                        # HTTP keep-alive ping (safe alongside multi-threaded Playwright loops)
                         try:
-                            self._http_session.head(PORTAL_BASE_URL, timeout=5)
+                            self._http_session.get(f"{PORTAL_BASE_URL}ifms.htm?actionFlag=getHomePage", timeout=6, verify=False)
                             self._set_status("active", "HTTP Heartbeat tick successful")
                         except Exception:
                             pass
@@ -651,3 +653,31 @@ class VoucherSessionManager:
 
 # Global singleton instance
 session_manager = VoucherSessionManager()
+
+
+def cleanup_active_sessions_on_exit(pol_service=None, epay_service=None):
+    """Best-effort clean IFMIS logout on app/server exit to avoid leaving a 5-minute portal lock."""
+    try:
+        if pol_service is not None:
+            try:
+                runner = getattr(pol_service, "_downloader_runner", None)
+                if runner is not None:
+                    runner.keep_alive = False
+                pol_service.stop_pol_download()
+            except Exception:
+                pass
+        if epay_service is not None:
+            try:
+                epay_service.stop_scraping()
+            except Exception:
+                pass
+        st = session_manager.get_status()
+        has_active = (
+            st.get("status") in ("active", "reauthenticating")
+            or bool(st.get("browser_alive"))
+            or bool(st.get("has_state_file"))
+        )
+        if has_active:
+            session_manager.safe_logout(silent=True)
+    except Exception:
+        pass

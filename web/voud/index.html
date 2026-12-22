@@ -138,7 +138,10 @@
                 <div class="console-wrapper">
                     <div class="console-header">
                         <span>Console Logs</span>
-                        <button type="button" class="btn-clear" style="min-height:28px; min-width:48px; padding:4px 10px;" onclick="clearLogs()">Clear</button>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" id="btn-copy-logs" class="btn-clear" style="min-height:28px; padding:4px 10px;" onclick="copyLogs()">📋 Copy Logs</button>
+                            <button type="button" class="btn-clear" style="min-height:28px; min-width:48px; padding:4px 10px;" onclick="clearLogs()">Clear</button>
+                        </div>
                     </div>
                     <div class="console-body" id="console-logs">
                         <div class="log-line info">[System] Ready to start voucher downloads. Please fill in configuration details.</div>

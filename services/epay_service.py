@@ -1688,9 +1688,9 @@ class EpayService:
 
     def stop_voucher_download(self):
         try:
+            stopped = self.stop_scraping()
             if hasattr(self, "_current_voucher_runner") and self._current_voucher_runner:
                 self._current_voucher_runner.stop_requested = True
-                return {"status": "stopped"}
+            return {"status": "stopped"} if stopped else {"error": "No voucher download running"}
         except Exception as e:
             return {"error": str(e)}
-        return {"error": "No voucher download running"}

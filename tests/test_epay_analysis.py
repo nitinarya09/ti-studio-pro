@@ -134,3 +134,115 @@ def test_parse_excel_sheet_resilience(tmp_path):
     assert vouchers[0]['voucher'] == '4373'
     assert vouchers[1]['voucher'] == '1888'
 
+
+def _write_html_epay_xls(path, rows):
+    """Write a minimal HTML-table .xls file matching MP Treasury E-Pay report parsing."""
+    body_rows = "".join(
+        f"<tr><td>{u}</td><td>{s}</td><td>{a}</td><td>{p}</td><td>{c}</td><td>{d}</td></tr>"
+        for (u, s, a, p, c, d) in rows
+    )
+    html = (
+        "<html><body><table>"
+        "<tr><th>UTR Number</th><th>Status</th><th>Amount</th><th>Party Name</th><th>Cheque No</th><th>Date</th></tr>"
+        f"{body_rows}</table></body></html>"
+    )
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+
+def test_epay_analysis_red_only_for_double_payment_success(tmp_path, monkeypatch):
+    """
+    REGRESSION TEST:
+    - Single Payment Cleared -> Color Tag 'cleared_safe' (NOT 'verified_red')
+    - Payment Failed on Portal -> Color Tag 'cleared_safe' (NOT 'verified_red')
+    - 1 Success + 1 Failed -> Color Tag 'cleared_safe' for BOTH rows
+    - Beneficiary Mismatch -> Color Tag 'warning' (NOT 'verified_red', kept visible)
+    - No Record on Portal -> Color Tag 'no_record' (NOT 'verified_red', kept visible)
+    - Double Payment Success (>=2 distinct Success txns) -> Color Tag 'verified_red'
+    """
+    import services.common as sc
+
+    root = tmp_path / "storage"
+    tr_dir = root / "nitin" / "SAT"
+    for sub, rows in [
+        # 1. Double payment success (2 distinct successful UTRs/cheques)
+        ("1_340_8443_072026-27_0001", [
+            ("UTR100A", "Success", "100000", "RAMESH KUMAR", "CHQ001", "10/07/2026"),
+            ("UTR100B", "Success", "100000", "RAMESH KUMAR", "CHQ002", "12/07/2026"),
+        ]),
+        # 2. Single payment cleared + 1 failed retry (should NOT be red!)
+        ("2_340_8443_072026-27_0002", [
+            ("UTR200A", "Success", "200000", "SURESH VERMA", "CHQ003", "10/07/2026"),
+        ]),
+        ("3_340_8443_072026-27_0003", [
+            ("UTR200B", "Failed", "200000", "SURESH VERMA", "CHQ004", "11/07/2026"),
+        ]),
+        # 3. Payment failed only (should NOT be red!)
+        ("4_340_8443_072026-27_0004", [
+            ("UTR300A", "Failed", "300000", "MAHESH JOSHI", "CHQ005", "10/07/2026"),
+        ]),
+        # 4. Beneficiary mismatch (amber warning, NOT verified_red, NOT dropped)
+        ("5_340_8443_072026-27_0005", [
+            ("UTR400A", "Success", "400000", "COMPLETELY DIFFERENT VENDOR", "CHQ006", "10/07/2026"),
+        ]),
+        # 5. No record on portal (no_record amber, NOT verified_red, NOT dropped)
+        ("6_340_8443_072026-27_0006", None),
+    ]:
+        d = tr_dir / sub
+        d.mkdir(parents=True, exist_ok=True)
+        if rows is None:
+            (d / "epay_50000000005_500000.xls").write_text(
+                "<html><body><table><tr><td>No data available</td></tr></table></body></html>",
+                encoding="utf-8",
+            )
+        else:
+            acc_map = {
+                "1_340_8443_072026-27_0001": ("10000000001", "100000"),
+                "2_340_8443_072026-27_0002": ("20000000002", "200000"),
+                "3_340_8443_072026-27_0003": ("20000000002", "200000"),
+                "4_340_8443_072026-27_0004": ("30000000003", "300000"),
+                "5_340_8443_072026-27_0005": ("40000000004", "400000"),
+            }
+            acc, amt = acc_map[sub]
+            _write_html_epay_xls(d / f"epay_{acc}_{amt}.xls", rows)
+
+    monkeypatch.setattr(sc, "load_runtime_settings", lambda: {
+        "username": "nitin",
+        "current_treasury": "SAT",
+        "storage_root": str(root),
+    })
+    monkeypatch.setattr(sc, "resolve_configured_storage_root", lambda g: str(root))
+    monkeypatch.setattr(sc, "resolve_user_treasury_dir", lambda g, username="", treasury_name="", create=False: str(tr_dir))
+
+    df = pd.DataFrame([
+        {"Voucher_Number": "340/8443/072026-27/0001", "Account_Number": "10000000001", "Amount_Paid": 100000, "Party_Name": "RAMESH KUMAR", "Date_of_Payment": "10/07/2026", "Risk_Level": "HIGH"},
+        {"Voucher_Number": "340/8443/072026-27/0002", "Account_Number": "20000000002", "Amount_Paid": 200000, "Party_Name": "SURESH VERMA", "Date_of_Payment": "10/07/2026", "Risk_Level": "HIGH"},
+        {"Voucher_Number": "340/8443/072026-27/0003", "Account_Number": "20000000002", "Amount_Paid": 200000, "Party_Name": "SURESH VERMA", "Date_of_Payment": "11/07/2026", "Risk_Level": "HIGH"},
+        {"Voucher_Number": "340/8443/072026-27/0004", "Account_Number": "30000000003", "Amount_Paid": 300000, "Party_Name": "MAHESH JOSHI", "Date_of_Payment": "10/07/2026", "Risk_Level": "CRITICAL"},
+        {"Voucher_Number": "340/8443/072026-27/0005", "Account_Number": "40000000004", "Amount_Paid": 400000, "Party_Name": "ANIL SHARMA GWALIOR", "Date_of_Payment": "10/07/2026", "Risk_Level": "HIGH"},
+        {"Voucher_Number": "340/8443/072026-27/0006", "Account_Number": "50000000005", "Amount_Paid": 500000, "Party_Name": "SUNIL GUPTA", "Date_of_Payment": "10/07/2026", "Risk_Level": "HIGH"},
+    ])
+
+    res = run_epay_analysis(df, "flag_4")
+    v_df = res["verified_df"].set_index("Account_Number")
+
+    assert v_df.loc["10000000001", "Color Tag"] == "verified_red"
+    assert "Double Payment Success" in v_df.loc["10000000001", "E-Pay Status"]
+
+    suresh_tags = list(v_df.loc["20000000002", "Color Tag"])
+    assert suresh_tags == ["cleared_safe", "cleared_safe"], suresh_tags
+
+    assert v_df.loc["30000000003", "Color Tag"] == "cleared_safe"
+    assert "Failed" in v_df.loc["30000000003", "E-Pay Status"]
+
+    assert v_df.loc["40000000004", "Color Tag"] == "warning"
+    assert "Beneficiary Mismatch" in v_df.loc["40000000004", "E-Pay Status"]
+
+    assert v_df.loc["50000000005", "Color Tag"] == "no_record"
+    assert "No Record" in v_df.loc["50000000005", "E-Pay Status"]
+
+    assert res["summary"]["verified_groups"] == 1
+    assert res["summary"]["cleared_groups"] == 2
+    assert res["summary"]["review_groups"] == 2
+    assert res["summary"]["total_groups"] == 5
+

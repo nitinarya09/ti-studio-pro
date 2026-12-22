@@ -441,6 +441,15 @@ class TIStudioAPI:
     def rerun_skipped_pol_download(self, config):
         return self.pol.rerun_skipped_pol_download(config)
 
+    def open_pol_download_folder(self):
+        return self.pol.open_pol_download_folder()
+
+    def get_pol_session_status(self):
+        return self.pol.get_pol_session_status()
+
+    def logout_pol_session(self):
+        return self.pol.logout_pol_session()
+
     # ── VLC Service Delegations ───────────────────────────────────────────
     def link_vlc_dataset(self, vlc_file_path):
         import merge_logic

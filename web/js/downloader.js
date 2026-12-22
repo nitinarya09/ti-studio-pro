@@ -15,12 +15,23 @@ function initDownloader() {
     if (!panel) return;
     panel.innerHTML =
         /* ── Header ── */
-        '<div style="display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--border-color);margin-bottom:14px;flex-shrink:0;">' +
-            '<img src="assets/cag_logo.png" alt="CAG" style="width:40px;height:40px;border-radius:8px;" onerror="this.style.display=\'none\'" />' +
-            '<div>' +
-                '<div style="font-weight:700;color:var(--accent);font-size:1rem;">POL Downloader</div>' +
-                '<div style="font-size:0.78rem;color:var(--text-secondary);">Automated IFMIS Payment Order List Downloader</div>' +
-                '<div style="font-size:0.7rem;color:var(--text-muted);"><span class="text-accent">Version 3.4.4</span></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--border-color);margin-bottom:14px;flex-shrink:0;">' +
+            '<div style="display:flex;align-items:center;gap:14px;">' +
+                '<img src="assets/cag_logo.png" alt="CAG" style="width:40px;height:40px;border-radius:8px;" onerror="this.style.display=\'none\'" />' +
+                '<div>' +
+                    '<div style="font-weight:700;color:var(--accent);font-size:1rem;">POL Downloader</div>' +
+                    '<div style="font-size:0.78rem;color:var(--text-secondary);">Automated IFMIS Payment Order List Downloader</div>' +
+                    '<div style="font-size:0.7rem;color:var(--text-muted);"><span class="text-accent">Version 3.5.2</span></div>' +
+                '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+                '<div id="dl-session-badge" style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:14px;font-size:0.75rem;font-weight:600;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#94a3b8;">' +
+                    '<span id="dl-session-dot" style="width:8px;height:8px;border-radius:50%;background:#94a3b8;transition:all 0.3s ease;"></span>' +
+                    '<span id="dl-session-text">Session: Idle</span>' +
+                '</div>' +
+                '<button class="btn btn-sm" id="dl-logout-btn" onclick="dlLogoutSession()" style="background:#334155;color:#e2e8f0;border:1px solid #475569;font-size:0.75rem;padding:5px 12px;border-radius:6px;cursor:pointer;" title="Safely release IFMIS user session to prevent 5-minute login lock">' +
+                    '🚪 Logout Session' +
+                '</button>' +
             '</div>' +
         '</div>' +
 
@@ -73,6 +84,12 @@ function initDownloader() {
                     '<div class="dl-field">' +
                         '<label class="dl-label">Speed (Threads):</label>' +
                         '<input type="number" id="dl-threads" value="2" min="1" max="5" class="dl-input" />' +
+                    '</div>' +
+                    '<div style="margin-top:8px;">' +
+                        '<label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;color:var(--text-primary);cursor:pointer;">' +
+                            '<input type="checkbox" id="dl-keep-alive" checked style="accent-color:#10b981;" />' +
+                            '<span>Keep Session Alive / Heartbeat ON</span>' +
+                        '</label>' +
                     '</div>' +
                 '</div>' +
 
@@ -128,7 +145,13 @@ function initDownloader() {
             /* ════ RIGHT COLUMN: Execution Log ════ */
             '<div style="flex:1;display:flex;flex-direction:column;min-width:0;">' +
                 '<div class="dl-card" style="flex:1;display:flex;flex-direction:column;min-height:0;">' +
-                    '<div class="dl-card-title">Execution Log</div>' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
+                        '<div class="dl-card-title" style="margin-bottom:0;">Execution Log</div>' +
+                        '<div style="display:flex;align-items:center;gap:6px;">' +
+                            '<button id="dl-copy-logs-btn" class="btn btn-sm" onclick="dlCopyLogs()" style="background:#27272a;border:1px solid #3f3f46;color:#e4e4e7;cursor:pointer;font-size:0.72rem;padding:2px 8px;border-radius:4px;" title="Copy all logs to clipboard">📋 Copy Logs</button>' +
+                            '<button class="btn btn-sm" onclick="dlClearLogs()" style="background:#27272a;border:1px solid #3f3f46;color:#a1a1aa;cursor:pointer;font-size:0.72rem;padding:2px 8px;border-radius:4px;" title="Clear log window">🗑 Clear</button>' +
+                        '</div>' +
+                    '</div>' +
                     '<div id="dl-log" style="flex:1;overflow-y:auto;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:6px;padding:10px;font-family:\'Consolas\',\'Courier New\',monospace;font-size:0.76rem;user-select:text;-webkit-user-select:text;cursor:text;">' +
                     '</div>' +
                 '</div>' +
@@ -142,10 +165,12 @@ function initDownloader() {
             '<button class="btn btn-danger" id="dl-stop-btn" style="flex:1;" onclick="stopDownload()">Stop</button>' +
             '<button class="btn btn-secondary" id="dl-retry-btn" style="flex:1;" onclick="retryFailed()">Retry Failed (0)</button>' +
             '<button class="btn btn-secondary" id="dl-rerun-skipped-btn" style="flex:1;background:var(--warning);color:#000;" onclick="retrySkipped()">Re-run Skipped</button>' +
+            '<button class="btn btn-secondary" id="dl-open-folder-btn" style="flex:1;" onclick="dlOpenFolder()" title="Open POL Downloads Folder">📂 Open Downloads</button>' +
         '</div>';
 
-    // Load saved credentials
+    // Load saved credentials & check session status
     loadDownloaderCredentials();
+    dlUpdateSessionStatus();
 }
 
 /* ── Treasury Picker ──────────────────────────────────────── */
@@ -526,11 +551,13 @@ async function startDownload() {
     }
 
     if (dlExcelTasks && dlExcelTasks.length > 0) {
+        var keepAliveEl = document.getElementById('dl-keep-alive');
         var config = {
             operator: operator,
             password: password,
             excel_tasks: dlExcelTasks,
-            threads: parseInt(document.getElementById('dl-threads').value) || 2
+            threads: parseInt(document.getElementById('dl-threads').value) || 2,
+            keep_alive: keepAliveEl ? !!keepAliveEl.checked : true
         };
 
         dlIsRunning = true;
@@ -557,15 +584,18 @@ async function startDownload() {
         return;
     }
 
+    var keepAliveEl = document.getElementById('dl-keep-alive');
     var config = {
         treasury: document.getElementById('dl-treasury').value,
         operator: operator,
         password: password,
         ddo_list: selected.map(function(d) { return d.code; }),
+        ddo_full_list: selected.map(function(d) { return d.name ? (d.code + '-' + d.name) : d.code; }),
         date_from: document.getElementById('dl-date-from').value,
         date_to: document.getElementById('dl-date-to').value,
         type: document.getElementById('dl-type').value,
-        threads: parseInt(document.getElementById('dl-threads').value) || 2
+        threads: parseInt(document.getElementById('dl-threads').value) || 2,
+        keep_alive: keepAliveEl ? !!keepAliveEl.checked : true
     };
 
     dlIsRunning = true;
@@ -614,20 +644,23 @@ async function retryFailed() {
         return;
     }
 
+    var keepAliveEl = document.getElementById('dl-keep-alive');
     var config = {
         operator: operator,
         password: password,
-        threads: parseInt(document.getElementById('dl-threads').value) || 2
+        threads: parseInt(document.getElementById('dl-threads').value) || 2,
+        keep_alive: keepAliveEl ? !!keepAliveEl.checked : true
     };
 
     if (hasExcel) {
         config.excel_tasks = dlExcelTasks;
     } else {
         config.treasury = document.getElementById('dl-treasury').value;
-        config.date_from = document.getElementById('dl-from-date').value;
-        config.date_to = document.getElementById('dl-to-date').value;
+        config.date_from = document.getElementById('dl-date-from').value;
+        config.date_to = document.getElementById('dl-date-to').value;
         config.type = document.getElementById('dl-type').value;
         config.ddo_list = selected.map(function(d) { return d.code + '-' + d.name; });
+        config.ddo_full_list = selected.map(function(d) { return d.name ? (d.code + '-' + d.name) : d.code; });
     }
 
     addLogEntry('Retrying failed downloads...', 'var(--warning)');
@@ -674,10 +707,12 @@ async function retrySkipped() {
         return;
     }
 
+    var keepAliveEl = document.getElementById('dl-keep-alive');
     var config = {
         operator: operator,
         password: password,
-        threads: parseInt(document.getElementById('dl-threads').value) || 2
+        threads: parseInt(document.getElementById('dl-threads').value) || 2,
+        keep_alive: keepAliveEl ? !!keepAliveEl.checked : true
     };
 
     if (hasExcel) {
@@ -685,6 +720,7 @@ async function retrySkipped() {
     } else {
         config.treasury = document.getElementById('dl-treasury').value;
         config.ddo_list = selected.map(function(d) { return d.code; });
+        config.ddo_full_list = selected.map(function(d) { return d.name ? (d.code + '-' + d.name) : d.code; });
         config.date_from = document.getElementById('dl-date-from').value;
         config.date_to = document.getElementById('dl-date-to').value;
         config.type = document.getElementById('dl-type').value;
@@ -778,6 +814,7 @@ function onDownloadComplete() {
     updateStartButton();
     addLogEntry('Download completed!', 'var(--success)');
     showToast('Download completed!', 'success');
+    dlUpdateSessionStatus();
 }
 
 function onDownloadError(data) {
@@ -789,6 +826,7 @@ function onDownloadError(data) {
     var msg = (typeof data === 'string') ? data : (data.message || 'Unknown error');
     addLogEntry('Error: ' + msg, 'var(--danger)');
     showToast('Download error: ' + msg, 'error');
+    dlUpdateSessionStatus();
 }
 
 function onDownloadStatsUpdate(data) {
@@ -808,4 +846,108 @@ function onDDOsFetchedFromIFMS(ddos) {
     updateStartButton();
     hideProgress();
     showToast('Fetched ' + dlDDOList.length + ' DDOs from IFMS', 'success');
+    dlUpdateSessionStatus();
+}
+
+/* ── Open Folder, Logout, Session Status, Copy/Clear Logs ───── */
+async function dlOpenFolder() {
+    if (!window.pywebview || !pywebview.api || typeof pywebview.api.open_pol_download_folder !== 'function') return;
+    try {
+        var res = await pywebview.api.open_pol_download_folder();
+        if (res && res.error) {
+            if (typeof showToast === 'function') showToast(res.error, 'error');
+            addLogEntry('Open Downloads: ' + res.error, 'var(--danger)');
+        }
+    } catch(e) {
+        addLogEntry('Open Downloads error: ' + e, 'var(--danger)');
+    }
+}
+
+async function dlLogoutSession() {
+    if (!window.pywebview || !pywebview.api || typeof pywebview.api.logout_pol_session !== 'function') return;
+    var ok = typeof showConfirmDialog === 'function'
+        ? await showConfirmDialog("Logout IFMIS Session", "Safely logout from IFMIS portal and release user session? This frees your user lock immediately on the server.", "Logout", "#dc2626")
+        : confirm("Safely logout from IFMIS portal and release user session?");
+    if (!ok) return;
+
+    addLogEntry('Sending portal logout request...', 'var(--warning)');
+    dlSetSessionUI('reauthenticating', 'Logging out...');
+    try {
+        await pywebview.api.logout_pol_session();
+        dlIsRunning = false;
+        dlIsPaused = false;
+        updateStartButton();
+        dlSetSessionUI('logged_out', 'Session: Logged Out');
+        addLogEntry('🚪 Session logged out cleanly. IFMIS portal lock released.', 'var(--success)');
+        if (typeof showToast === 'function') showToast('Logged out from IFMIS portal', 'success');
+    } catch(e) {
+        addLogEntry('Logout error: ' + e, 'var(--danger)');
+        dlUpdateSessionStatus();
+    }
+}
+
+function dlUpdateSessionStatus() {
+    if (window.pywebview && pywebview.api && typeof pywebview.api.get_pol_session_status === 'function') {
+        pywebview.api.get_pol_session_status().then(function(st) {
+            if (st && st.status) {
+                var label = st.status === 'active' ? 'Session: Active (Heartbeat ON)' :
+                            st.status === 'reauthenticating' ? 'Session: Re-authenticating...' :
+                            st.status === 'expired' ? 'Session: Expired' :
+                            st.status === 'logged_out' ? 'Session: Logged Out' : 'Session: Idle';
+                dlSetSessionUI(st.status, label);
+            }
+        }).catch(function() {});
+    }
+}
+
+function dlSetSessionUI(status, text) {
+    var dot = document.getElementById('dl-session-dot');
+    var txt = document.getElementById('dl-session-text');
+    var badge = document.getElementById('dl-session-badge');
+    if (!dot || !txt) return;
+    txt.textContent = text;
+    if (status === 'active') {
+        dot.style.background = '#10b981';
+        dot.style.boxShadow = '0 0 6px #10b981';
+        if (badge) { badge.style.borderColor = 'rgba(16,185,129,0.4)'; badge.style.color = '#34d399'; }
+    } else if (status === 'reauthenticating') {
+        dot.style.background = '#f59e0b';
+        dot.style.boxShadow = '0 0 6px #f59e0b';
+        if (badge) { badge.style.borderColor = 'rgba(245,158,11,0.4)'; badge.style.color = '#fbbf24'; }
+    } else if (status === 'expired') {
+        dot.style.background = '#ef4444';
+        dot.style.boxShadow = '0 0 6px #ef4444';
+        if (badge) { badge.style.borderColor = 'rgba(239,68,68,0.4)'; badge.style.color = '#f87171'; }
+    } else {
+        dot.style.background = '#94a3b8';
+        dot.style.boxShadow = 'none';
+        if (badge) { badge.style.borderColor = 'rgba(255,255,255,0.12)'; badge.style.color = '#94a3b8'; }
+    }
+}
+
+function dlClearLogs() {
+    var el = document.getElementById('dl-log');
+    if (el) el.innerHTML = '';
+}
+
+function dlCopyLogs() {
+    var el = document.getElementById('dl-log');
+    if (!el) return;
+    var text = el.innerText || el.textContent || '';
+    if (!text.trim()) {
+        if (typeof showToast === 'function') showToast('Logs are currently empty', 'info');
+        return;
+    }
+    var onDone = function() {
+        if (typeof showToast === 'function') showToast('Copied logs to clipboard!', 'success');
+        var btn = document.getElementById('dl-copy-logs-btn');
+        if (btn) {
+            var orig = btn.innerHTML;
+            btn.innerHTML = '✅ Copied';
+            setTimeout(function() { btn.innerHTML = orig; }, 1600);
+        }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(function() {});
+    }
 }

@@ -2092,6 +2092,49 @@ def read_captcha_from_page(page, log_cb=None):
         else: log_warning(msg)
     return None
 
+def _clear_ifmis_lock(target_page, log_cb=None):
+    """Force-clear IFMIS portal single-session lock across all 3 logout endpoints and reload login.jsp."""
+    msg = "🧹 Executing instant forced server logout to release portal lock..."
+    if log_cb: log_cb(msg, "info")
+    else: log_info(msg)
+    try:
+        for l_url in (
+            "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=removeSessionIdFromMap",
+            "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout",
+            "https://ifmisprod.mptreasury.gov.in/IFMS/j_spring_security_logout",
+        ):
+            try:
+                target_page.goto(l_url, timeout=10000, wait_until="domcontentloaded")
+                time.sleep(0.4)
+            except Exception:
+                pass
+        target_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/login.jsp", timeout=15000, wait_until="domcontentloaded")
+        time.sleep(0.8)
+    except Exception:
+        pass
+
+
+def _wait_out_portal_lock(stop_event=None, wait_seconds=20.0, elapsed_s=0.0, max_wait_s=340.0, log_cb=None):
+    """Wait in cancellable 0.5s steps while IFMIS auto-releases a 5-minute server user lock."""
+    try:
+        from services.voucher_session_manager import session_manager
+        session_manager._set_status("reauthenticating", f"Waiting for IFMIS 5-min user lock release ({int(elapsed_s)}s/{int(max_wait_s)}s)")
+    except Exception:
+        pass
+    msg = (
+        f"⏳ IFMIS session lock still active ('User is already Logged-in'; portal auto-clears locks in ~5 min). "
+        f"Waiting {int(wait_seconds)}s before retry (elapsed {int(elapsed_s)}s / {int(max_wait_s)}s)..."
+    )
+    if log_cb: log_cb(msg, "warning")
+    else: log_warning(msg)
+    end_at = time.time() + float(wait_seconds)
+    while time.time() < end_at:
+        if stop_event and stop_event.is_set():
+            return False
+        time.sleep(0.5)
+    return True
+
+
 def login_portal(page, username, password, log_cb=None, stop_event=None):
     # 1. Fast check if browser already has an active, authenticated IFMIS session
     msg = "Checking for existing active IFMIS portal session..."
@@ -2197,48 +2240,43 @@ def login_portal(page, username, password, log_cb=None, stop_event=None):
                 pass
 
             # Force server logout to clear zombie lock
-            msg = "🧹 Executing instant forced server logout to release portal lock..."
-            if log_cb: log_cb(msg, "info")
-            else: log_info(msg)
-            try:
-                for l_url in [
-                    "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=removeSessionIdFromMap",
-                    "https://ifmisprod.mptreasury.gov.in/IFMS/ifms.htm?actionFlag=logout",
-                    "https://ifmisprod.mptreasury.gov.in/IFMS/j_spring_security_logout"
-                ]:
-                    try:
-                        login_page.goto(l_url, timeout=10000, wait_until="domcontentloaded")
-                        time.sleep(0.5)
-                    except Exception:
-                        pass
-                login_page.goto("https://ifmisprod.mptreasury.gov.in/IFMS/login.jsp", timeout=15000, wait_until="domcontentloaded")
-                time.sleep(1.0)
-            except Exception:
-                pass
+            _clear_ifmis_lock(login_page, log_cb=log_cb)
     except Exception: pass
 
-    # Enter credentials
-    user_box = login_page.locator("input[name='j_username']")
-    user_box.wait_for(state="visible", timeout=120000)
-    user_box.fill(username)
+    def _fill_login_creds(pg):
+        ub = pg.locator("input[name='j_username']")
+        ub.wait_for(state="visible", timeout=120000)
+        ub.fill(username)
+        pb = pg.locator("input[name='j_password']")
+        pb.wait_for(state="visible", timeout=120000)
+        pb.fill(password)
 
-    pass_box = login_page.locator("input[name='j_password']")
-    pass_box.wait_for(state="visible", timeout=120000)
-    pass_box.fill(password)
+    # Enter credentials
+    _fill_login_creds(login_page)
     
-    # Auto-solve captcha
+    # Auto-solve captcha (auto-waits out up to 5m40s server lock if 'User is already Logged-in' persists)
     captcha_solved = False
-    for attempt in range(1, 4):
+    non_lock_attempt = 0
+    lock_wait_start = None
+    max_lock_wait_s = 340.0
+    while non_lock_attempt < 3:
         if stop_event and stop_event.is_set(): return None
+        if login_page.locator("input[name='j_username']").count() > 0:
+            try:
+                if not (login_page.locator("input[name='j_username']").input_value() or "").strip():
+                    _fill_login_creds(login_page)
+            except Exception:
+                pass
         captcha_val = read_captcha_from_page(login_page, log_cb)
         captcha_input = login_page.locator("input[name='cpatchaTextBox'], input[id='cpatchaTextBox']").first
+        hit_lock = False
         
         if captcha_val:
             captcha_input.fill(captcha_val)
             try:
                 captcha_input.dispatch_event("keyup")
             except Exception: pass
-            msg = f"Submitting solved CAPTCHA attempt {attempt}/3..."
+            msg = f"Submitting solved CAPTCHA attempt {non_lock_attempt + 1}/3..."
             if log_cb: log_cb(msg, "info")
             else: log_info(msg)
             
@@ -2249,29 +2287,67 @@ def login_portal(page, username, password, log_cb=None, stop_event=None):
                 else if (btn) btn.click();
             }""")
             
-            # Poll status for up to 30 seconds (60 iterations * 0.5s)
+            # Poll status for up to 30 seconds (60 iterations * 0.5s), catching lock/CAPTCHA rejections immediately
             for _ in range(60):
                 if stop_event and stop_event.is_set(): return None
                 time.sleep(0.5)
                 
                 # Check if we have transitioned to the OTP page or dashboard
-                current_url = login_page.url.lower()
+                current_url = (login_page.url or "").lower()
                 is_otp_or_dashboard = (
                     "otp" in current_url or 
                     "getuseridforotp" in current_url or 
                     "ifms.htm" in current_url or
                     login_page.locator("input[name*='otp'], #txtOTP").count() > 0
                 )
-                if is_otp_or_dashboard:
+                if is_otp_or_dashboard and "logout" not in current_url:
                     captcha_solved = True
                     break
+
+                try:
+                    post_body = (login_page.inner_text("body") or "").lower() if login_page.locator("body").count() > 0 else ""
+                except Exception:
+                    post_body = ""
+
+                if "user is already logged" in post_body or "already logged-in" in post_body or "already logged in" in post_body or "always make proper logout" in post_body:
+                    lock_msg = "⚡ Portal session lock detected after submit ('User is already Logged-in'). Clearing lock & retrying..."
+                    if log_cb: log_cb(lock_msg, "warning")
+                    else: log_warning(lock_msg)
+                    _clear_ifmis_lock(login_page, log_cb=log_cb)
+                    hit_lock = True
+                    break
+
+                if "invalid captcha" in post_body or "incorrect captcha" in post_body or "invalid user" in post_body:
+                    rej_msg = "⚠️ Portal rejected CAPTCHA or credentials on login page. Retrying..."
+                    if log_cb: log_cb(rej_msg, "warning")
+                    else: log_warning(rej_msg)
+                    break
+
             if captcha_solved: break
-            msg = "CAPTCHA rejected. Retrying new CAPTCHA..."
+            if hit_lock:
+                if lock_wait_start is None:
+                    lock_wait_start = time.time()
+                else:
+                    elapsed_lock = time.time() - lock_wait_start
+                    if elapsed_lock < max_lock_wait_s:
+                        if not _wait_out_portal_lock(stop_event=stop_event, wait_seconds=20.0, elapsed_s=elapsed_lock, max_wait_s=max_lock_wait_s, log_cb=log_cb):
+                            return None
+                        _clear_ifmis_lock(login_page, log_cb=log_cb)
+                    else:
+                        non_lock_attempt += 1
+                try:
+                    _fill_login_creds(login_page)
+                except Exception:
+                    pass
+                continue
+            non_lock_attempt += 1
+            msg = "CAPTCHA / login attempt did not reach dashboard. Retrying..."
             if log_cb: log_cb(msg, "warning")
             else: log_warning(msg)
             time.sleep(1)
         else:
-            msg = f"Could not read CAPTCHA automatically on attempt {attempt}/3."
+            non_lock_attempt += 1
+            msg = f"Could not read CAPTCHA automatically on attempt {non_lock_attempt}/3."
             if log_cb: log_cb(msg, "warning")
             else: log_warning(msg)
             time.sleep(1)
@@ -2608,6 +2684,8 @@ def capture_sanction_order_file(context, bill_page, target_frame, link, folder, 
                                 os.remove(order_path)
                         except Exception:
                             pass
+            except SessionExpiredError:
+                raise
             except Exception:
                 pass
             if attempt < max_attempts:
@@ -3499,6 +3577,7 @@ def multiprocess_worker(worker_id, cdp_info_dict, state_file_path, task_queue, r
                                                 try:
                                                     from services.voucher_session_manager import session_manager
                                                     session_manager.save_storage_state(login_pg.context)
+                                                    session_manager.get_http_session()
                                                 except Exception: pass
                                                 if hasattr(cdp_info_dict, "__setitem__"):
                                                     cdp_info_dict["auth_epoch"] = int(cdp_info_dict.get("auth_epoch", 0)) + 1
@@ -3643,6 +3722,7 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
             "fail": fail_count
         })
     
+    keep_alive = bool(config.get("keep_alive", True))
     if threads <= 1:
         with sync_playwright() as pw:
             chrome_args = ["--start-maximized"]
@@ -3671,7 +3751,9 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
             except Exception:
                 pass
             valid_existing_state = state_file_path if (state_file_path and os.path.exists(state_file_path)) else None
-            browser = pw.chromium.launch(**kwargs)
+            cdp_url, _, _ = launch_shared_cdp_browser(headful=headful, log_cb=log_callback)
+            using_cdp = bool(cdp_url)
+            browser = pw.chromium.connect_over_cdp(cdp_url) if using_cdp else pw.chromium.launch(**kwargs)
             context = browser.new_context(storage_state=valid_existing_state, accept_downloads=True, no_viewport=True)
             page = context.new_page()
             page.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined}); if (!window.opener) { try { Object.defineProperty(window, 'opener', {get: () => window, configurable: true}); } catch(e) {} }")
@@ -3680,10 +3762,17 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
                 active_page = login_portal(page, username, password, log_callback, stop_event)
                 if not active_page:
                     if log_callback: log_callback("Login failed or was aborted.", "error")
+                    if not keep_alive:
+                        try:
+                            from services.voucher_session_manager import session_manager
+                            session_manager.safe_logout(log_cb=log_callback, silent=True)
+                        except Exception:
+                            pass
                     return False
                 try:
                     from services.voucher_session_manager import session_manager
                     session_manager.save_storage_state(context)
+                    session_manager.get_http_session()
                 except Exception:
                     pass
                     
@@ -3766,6 +3855,7 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
                                     try:
                                         from services.voucher_session_manager import session_manager
                                         session_manager.save_storage_state(context)
+                                        session_manager.get_http_session()
                                     except Exception:
                                         pass
                                     if log_callback: log_callback("Automatic re-authentication successful! Retrying voucher...", "success")
@@ -3785,8 +3875,21 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
                         "fail": fail_count
                     })
             finally:
-                context.close()
-                browser.close()
+                try:
+                    from services.voucher_session_manager import session_manager
+                    session_manager.save_storage_state(context)
+                    session_manager.get_http_session()
+                except Exception:
+                    pass
+                try: context.close()
+                except Exception: pass
+                try: browser.close()
+                except Exception: pass
+                try:
+                    from services.voucher_session_manager import session_manager
+                    session_manager.on_batch_finished(keep_alive=keep_alive, log_cb=log_callback)
+                except Exception:
+                    pass
         return True
     
     else:
@@ -3829,6 +3932,7 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
                     try:
                         from services.voucher_session_manager import session_manager
                         session_manager.save_storage_state(context)
+                        session_manager.get_http_session()
                     except Exception:
                         pass
                     login_success = True
@@ -3839,11 +3943,15 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
                 if log_callback: log_callback(f"Failed during initial login/session capture: {e}", "error")
                 
         if not login_success:
-            if not config.get("keep_alive", True):
-                try: chrome_proc.terminate()
-                except Exception: pass
-                try: shutil.rmtree(cdp_temp_dir)
-                except Exception: pass
+            if not keep_alive:
+                try:
+                    from services.voucher_session_manager import session_manager
+                    session_manager.safe_logout(log_cb=log_callback, silent=True)
+                except Exception:
+                    try: chrome_proc.terminate()
+                    except Exception: pass
+                    try: shutil.rmtree(cdp_temp_dir)
+                    except Exception: pass
             if temp_state_dir and os.path.exists(temp_state_dir):
                 try: shutil.rmtree(temp_state_dir)
                 except Exception: pass
@@ -3936,6 +4044,7 @@ def run_scraper(config, log_callback=None, progress_callback=None, stop_event=No
         keep_alive = config.get("keep_alive", True)
         try:
             from services.voucher_session_manager import session_manager
+            session_manager.get_http_session()
             session_manager.on_batch_finished(keep_alive=keep_alive, log_cb=log_callback)
         except Exception:
             if not keep_alive:

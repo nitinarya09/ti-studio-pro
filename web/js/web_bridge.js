@@ -65,7 +65,7 @@
                     return Promise.resolve({ status: "downloaded", path: filePath });
                 };
             }
-            if (prop === 'open_folder' || prop === 'open_account_folder' || prop === 'open_epay_folder' || prop === 'open_payroll_download_folder') {
+            if (prop === 'open_folder' || prop === 'open_account_folder' || prop === 'open_epay_folder' || prop === 'open_payroll_download_folder' || prop === 'open_pol_download_folder') {
                 return function (arg) {
                     if (typeof arg === 'string' && /\.(xlsx|xls|csv|zip|parquet|pdf)$/i.test(arg)) {
                         triggerBrowserDownload(arg);

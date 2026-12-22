@@ -541,6 +541,7 @@ def run_epay_analysis(df, flag_name, progress_callback=None, stop_event=None):
     grouped = result_df.groupby(["_acc_clean", "_amt_clean"])
     verified_groups = 0
     cleared_groups = 0
+    review_groups = 0
     verified_amount = 0.0
 
     for (acc, amt), group in grouped:
@@ -619,10 +620,10 @@ def run_epay_analysis(df, flag_name, progress_callback=None, stop_event=None):
         group_color_tag = "cleared_safe"
 
         if mismatch_count > 0:
-            is_group_fraud = True
+            is_group_fraud = False
             first_mismatch = mismatch_txns[0][0]
-            group_status_desc = f"Beneficiary Mismatch (Portal: {first_mismatch.get('party', '')})"
-            group_color_tag = "verified_red"
+            group_status_desc = f"Beneficiary Mismatch - Review (Portal: {first_mismatch.get('party', '')})"
+            group_color_tag = "warning"
         elif success_count >= 2:
             is_group_fraud = True
             group_status_desc = "Double Payment Success (Potential Fraud)"
@@ -636,9 +637,9 @@ def run_epay_analysis(df, flag_name, progress_callback=None, stop_event=None):
             group_status_desc = "Payment Failed on Portal (Cleared Safe)"
             group_color_tag = "cleared_safe"
         elif not all_matching_txns and (has_any_file or any_file_had_no_data):
-            is_group_fraud = True
-            group_status_desc = "No Record on Portal (Red Flag)"
-            group_color_tag = "verified_red"
+            is_group_fraud = False
+            group_status_desc = "No Record on Portal (Review Required)"
+            group_color_tag = "no_record"
         else:
             group_status_desc = "⏳ Pending Download"
             group_color_tag = "pending"
@@ -652,6 +653,8 @@ def run_epay_analysis(df, flag_name, progress_callback=None, stop_event=None):
                 pass
         elif group_color_tag == "cleared_safe":
             cleared_groups += 1
+        elif group_color_tag in ("warning", "no_record"):
+            review_groups += 1
 
         # 3. Assign row-level status and metadata
         # Track available transactions for sequential assignment if multiple rows in group
@@ -689,17 +692,13 @@ def run_epay_analysis(df, flag_name, progress_callback=None, stop_event=None):
                 result_df.at[idx, cheque_col] = txn_chq
 
             if is_group_fraud:
-                if mismatch_count > 0:
-                    result_df.at[idx, "E-Pay Status"] = group_status_desc
-                    result_df.at[idx, "Color Tag"] = "verified_red"
-                elif success_count >= 2:
-                    result_df.at[idx, "E-Pay Status"] = "Double Payment Success (Potential Fraud)"
-                    result_df.at[idx, "Color Tag"] = "verified_red"
-                else:
-                    result_df.at[idx, "E-Pay Status"] = group_status_desc
-                    result_df.at[idx, "Color Tag"] = "verified_red"
+                result_df.at[idx, "E-Pay Status"] = "Double Payment Success (Potential Fraud)"
+                result_df.at[idx, "Color Tag"] = "verified_red"
             else:
-                if txn_status in ("fail", "failed", "rejected", "returned"):
+                if group_color_tag in ("warning", "no_record"):
+                    result_df.at[idx, "E-Pay Status"] = group_status_desc
+                    result_df.at[idx, "Color Tag"] = group_color_tag
+                elif txn_status in ("fail", "failed", "rejected", "returned"):
                     result_df.at[idx, "E-Pay Status"] = "Payment Failed on Portal (Failed - Cleared Safe)"
                     result_df.at[idx, "Color Tag"] = "cleared_safe"
                 elif txn_status == "success" or success_count == 1:
@@ -731,9 +730,10 @@ def run_epay_analysis(df, flag_name, progress_callback=None, stop_event=None):
     return {
         "verified_df": result_df,
         "summary": {
-            "total_groups": verified_groups + cleared_groups,
+            "total_groups": verified_groups + cleared_groups + review_groups,
             "verified_groups": verified_groups,
             "cleared_groups": cleared_groups,
+            "review_groups": review_groups,
             "verified_amount": verified_amount
         }
     }

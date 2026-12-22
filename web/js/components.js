@@ -1115,16 +1115,31 @@ function _vsRender(containerId) {
                 }
             }
             
-            if (cTag === 'verified_red' || cTag === 'red' || cTag === 'danger' || cTag === 'no_record' ||
-                epayStatus.indexOf('red flag') !== -1 || epayStatus.indexOf('fraud') !== -1 || epayStatus.indexOf('no record') !== -1 || epayStatus.indexOf('mismatch') !== -1 || epayStatus.indexOf('duplicate') !== -1 || epayStatus.indexOf('fail') !== -1 || epayStatus.indexOf('reject') !== -1 ||
-                riskLevel === 'high' || riskLevel === 'critical') {
+            if (cTag) {
+                // E-Payment Analysis Color Tag is authoritative — never override cleared_safe
+                // with Risk_Level or substrings like 'fail'/'reject' from "Failed - Cleared Safe".
+                if (cTag === 'verified_red' || cTag === 'red' || cTag === 'danger') {
+                    rowClass = ' class="row-verified_red' + billCls + selectedCls + '"';
+                } else if (cTag === 'cleared_safe' || cTag === 'green' || cTag === 'safe' || cTag === 'cleared') {
+                    rowClass = ' class="row-cleared_safe' + billCls + selectedCls + '"';
+                } else if (cTag === 'pending' || cTag === 'warning' || cTag === 'amber' || cTag === 'no_record') {
+                    rowClass = ' class="row-pending' + billCls + selectedCls + '"';
+                } else {
+                    rowClass = ' class="row-' + cTag + billCls + selectedCls + '"';
+                }
+            } else if (epayStatus) {
+                // Fallback when only E-Pay Status text is present: color red ONLY for confirmed double payment success.
+                if (epayStatus.indexOf('double payment') !== -1 || epayStatus.indexOf('potential fraud') !== -1) {
+                    rowClass = ' class="row-verified_red' + billCls + selectedCls + '"';
+                } else if (epayStatus.indexOf('cleared safe') !== -1 || epayStatus.indexOf('single payment cleared') !== -1 || epayStatus.indexOf('cleared') !== -1) {
+                    rowClass = ' class="row-cleared_safe' + billCls + selectedCls + '"';
+                } else if (epayStatus.indexOf('pending') !== -1 || epayStatus.indexOf('no record') !== -1 || epayStatus.indexOf('mismatch') !== -1) {
+                    rowClass = ' class="row-pending' + billCls + selectedCls + '"';
+                } else {
+                    rowClass = ' class="' + (billCls + selectedCls).trim() + '"';
+                }
+            } else if (riskLevel === 'high' || riskLevel === 'critical') {
                 rowClass = ' class="row-verified_red' + billCls + selectedCls + '"';
-            } else if (cTag === 'cleared_safe' || cTag === 'green' || cTag === 'safe' || cTag === 'cleared') {
-                rowClass = ' class="row-cleared_safe' + billCls + selectedCls + '"';
-            } else if (cTag === 'pending' || cTag === 'warning' || cTag === 'amber') {
-                rowClass = ' class="row-pending' + billCls + selectedCls + '"';
-            } else if (cTag) {
-                rowClass = ' class="row-' + cTag + billCls + selectedCls + '"';
             } else {
                 rowClass = ' class="' + (billCls + selectedCls).trim() + '"';
             }

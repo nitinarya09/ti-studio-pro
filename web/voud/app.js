@@ -116,6 +116,40 @@ function clearLogs() {
     getEl('console-logs').innerHTML = '';
 }
 
+function copyLogs() {
+    const consoleLogs = getEl('console-logs');
+    if (!consoleLogs) return;
+    const text = (consoleLogs.innerText || consoleLogs.textContent || '').trim();
+    if (!text) {
+        appendLog('No logs to copy.', 'warning');
+        return;
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(() => {
+            appendLog('📋 Console logs copied to clipboard.', 'info');
+        }).catch(() => _fallbackCopyText(text));
+    } else {
+        _fallbackCopyText(text);
+    }
+}
+
+function _fallbackCopyText(text) {
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        appendLog('📋 Console logs copied to clipboard.', 'info');
+    } catch (e) {
+        appendLog('Unable to copy logs: ' + e, 'warning');
+    }
+}
+window.copyLogs = copyLogs;
+
 // --- Helpers to Add/Format Log Lines ---
 function appendLog(message, tag = 'info') {
     const consoleLogs = getEl('console-logs');
@@ -153,6 +187,7 @@ function setRunningState(isRunning) {
     setDisabled('password', isRunning);
     setDisabled('headful', isRunning);
     setDisabled('paybills', isRunning);
+    setDisabled('keep-alive', isRunning);
     setDisabled('threads', isRunning);
     
     // Browse buttons
@@ -190,6 +225,7 @@ function loadVoudConfig() {
                 setVal('output-dir', config.output_dir || '');
                 setChecked('headful', config.hasOwnProperty('headful') ? config.headful : true);
                 setChecked('paybills', config.hasOwnProperty('download_paybills') ? config.download_paybills : true);
+                setChecked('keep-alive', config.hasOwnProperty('keep_alive') ? config.keep_alive : true);
                 if (config.threads) {
                     setVal('threads', config.threads);
                 }
@@ -256,6 +292,7 @@ function updateSessionStatus() {
             if (st && st.status) {
                 var label = st.status === 'active' ? 'Session: Active (Heartbeat ON)' :
                             st.status === 'reauthenticating' ? 'Session: Renewing...' :
+                            st.status === 'logged_out' ? 'Session: Logged Out' :
                             st.status === 'expired' ? 'Session: Expired' : 'Session: Idle';
                 setSessionUI(st.status, label);
             }

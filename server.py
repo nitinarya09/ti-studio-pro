@@ -134,6 +134,7 @@ _ALLOWED_RPC_METHODS = frozenset({
     "load_excel_input_file", "fetch_ddo_from_ifms",
     "start_pol_download", "stop_pol_download", "pause_pol_download",
     "resume_pol_download", "retry_pol_download", "rerun_skipped_pol_download",
+    "get_pol_session_status", "logout_pol_session",
     # Flag Audit & Rules
     "run_flag_analysis", "get_dashboard_data", "get_analytics_summary",
     "get_analytics_drilldown", "export_analytics_report", "export_analytics_drilldown",
@@ -994,7 +995,14 @@ def start_server(host: str = "0.0.0.0", port: int = 8080):
     print("  Note: If other PCs experience timeout, run 'open_firewall_port.bat'")
     print("  Press Ctrl+C to stop the server.\n")
 
-    uvicorn.run(app, host=host, port=port, log_level="info", timeout_keep_alive=120)
+    try:
+        uvicorn.run(app, host=host, port=port, log_level="info", timeout_keep_alive=120)
+    finally:
+        try:
+            from services.voucher_session_manager import cleanup_active_sessions_on_exit
+            cleanup_active_sessions_on_exit()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

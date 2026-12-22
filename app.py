@@ -138,7 +138,24 @@ def main():
 
     window.events.loaded += on_loaded
 
-    webview.start(debug=False, http_server=True, icon=icon_path if os.path.exists(icon_path) else None)
+    _shutdown_done = [False]
+
+    def on_closed():
+        if _shutdown_done[0]:
+            return
+        _shutdown_done[0] = True
+        try:
+            from services.voucher_session_manager import cleanup_active_sessions_on_exit
+            cleanup_active_sessions_on_exit(getattr(api, "pol", None), getattr(api, "epay", None))
+        except Exception:
+            pass
+
+    window.events.closed += on_closed
+
+    try:
+        webview.start(debug=False, http_server=True, icon=icon_path if os.path.exists(icon_path) else None)
+    finally:
+        on_closed()
 
 
 if __name__ == "__main__":

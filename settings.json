@@ -1,6 +1,6 @@
 {
     "theme": "Dark",
-    "username": "Nitin",
+    "username": "nitin",
     "downloader_folder": "D:\\BUILDING and TESTING\\TI Studio Pro Development\\TI Studio Pro v3.5.2\\USER_DATA\\workspaces\\nitin\\data\\SAT",
     "storage_root": "D:\\BUILDING and TESTING\\TI Studio Pro Development\\TI Studio Pro v3.5.2\\USER_DATA\\workspaces\\nitin\\data",
     "export_folder": "",
@@ -9,7 +9,7 @@
     "mask_sensitive_export": true,
     "dl_operator": "A140408230",
     "last_selected_files": [],
-    "last_active_tab": "analyser",
+    "last_active_tab": "home",
     "current_treasury": "SAT",
     "last_active_flag": "4"
 }

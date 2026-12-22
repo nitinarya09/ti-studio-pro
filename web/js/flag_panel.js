@@ -1338,13 +1338,12 @@ function checkOnlyRedFlags() {
         var isRed = false;
         if (colorTag) {
             var cTagLow = String(colorTag).toLowerCase();
-            if (cTagLow === 'verified_red' || cTagLow === 'no_record' || cTagLow === 'pending' || cTagLow.includes('fraud')) {
+            if (cTagLow === 'verified_red' || cTagLow === 'red' || cTagLow === 'danger' || cTagLow.includes('fraud')) {
                 isRed = true;
             }
-        }
-        if (epayStatus) {
+        } else if (epayStatus) {
             var epayLow = String(epayStatus).toLowerCase();
-            if (epayLow.includes('fraud') || epayLow.includes('no record') || epayLow.includes('pending')) {
+            if (epayLow.includes('double payment') || epayLow.includes('potential fraud')) {
                 isRed = true;
             }
         }
