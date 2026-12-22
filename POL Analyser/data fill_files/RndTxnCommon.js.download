@@ -1,0 +1,2267 @@
+/***************************************************************************************************************************
+//												List of Function is this Js
+//	1.	uploadAttachments()
+//	2.	getResponseUpldAjax()
+//	3.	disableElement(ObjectionId,value)
+//	4.	deleteRow(tableId, startIndex, delId)
+//	5.	get_previoussibling(n)
+//	6.	addRows(tableId, startIndex,AfterFunCalled)
+//	7.	fixFixed(fld, dec, sep)
+//	8.	checkForDot(obj, isDotAvail)
+//	9.	MulRowDropDown_isSelected(FieldName)
+//	10.	MulRowTextBox_isRequired(FieldName)
+//	11.	trim(stringToTrim)
+//	12.	ltrim(stringToTrim)
+//	13.	rtrim(stringToTrim) 
+//	14.	isNumberKey(e)
+//	15.	isDecimalKey(e)
+//	16.	checkAmount(lThis)  // In Future Replace Name with convertNum2Decimal 
+//	17.	isYear(obj)
+//	18.	isFutureDate(dateId)
+//	19. isPastDate(dateId)
+//	20.	dateComparision(fromDateId,toDateId)
+//	21. allowNumberOrLetter(event,this)
+//	22. allowNumberOrLetterOrSlash(event,this)
+//	23. allowLetter(event,this)
+//	24. countHdrAndDtl(divId,tableId,startIndex)
+//	25. addBlock(divId,tableId,startIndex,AfterFunCalled)
+//	26. divGenerated(divObj,tableId,RowId,startIndex,AfterFunCalled)
+//	27. tableGenerated(table,startIndex,RowId,AfterFunCalled)
+//	28. addBlockRows(divId,tablName,tableId, startIndex,AfterFunCalled)
+//	29. deleteBlockRow(divId,tableName,tableId,startIndex,rowindex) 
+//	30. reAssignId(divId,tableId,startIndex)
+//	31. deleteBlock(obj,divId,tableName,startIndex)
+//  32. getRoundOffAmount(Amount)
+//  33. checkAmountNotZero(obj)
+
+
+//**************************************************************************************************************************/
+/***************************************************************************************************************************
+//Purpose	        : This function is used to upload RnD  Attachments/File .
+//Input				: NA
+//Output			: NA
+//Developer Name    : Nitin Gupta(348652)
+//Date              : 20/09/2011
+//**************************************************************************************************************************/
+
+function uploadAttachments()
+{
+	var attchmntNameJs = document.getElementById("attachmentNameJs").value;
+	var attchmntTypeJs = document.getElementById("attachmentTypeJs").value;
+	var multpleJs = document.getElementById("multipleJs").value;
+	var attchmntTitleJs = document.getElementById("attachmentTitleJs").value;
+	var formNameJs = document.getElementById("formNameJs").value;
+
+	var url = "ifms.htm?actionFlag=rnd-uploadAttachments";
+	var parameter="attachmentName="+ attchmntNameJs + "&attachmentType=" + attchmntTypeJs
+		+ "&multiple=" + multpleJs + "&attachmentTitle=" + attchmntTitleJs
+		+ "&formNameJs=" + formNameJs;
+	showProgressbar("Please Wait...");
+	try{
+		
+		var myAjax = new Ajax.Request(url,
+				{
+							method: 'post',
+							contentType:'application/x-www-form-urlencoded',
+							parameters: encodeURI(parameter),
+							onSuccess: function(data)
+							{ 
+								
+									var resultValue = data.responseText;
+									var strArray = resultValue.split(':');
+
+									if (document.getElementById("uploadCheckId").value == strArray[1]
+											&& strArray[0] > 0) {
+										document.getElementById("attachIdVal").value = strArray[0];
+										alert("File Has Been Successsfully Uploaded");
+									} else if (strArray[0] == "" || strArray[0] == 0 || strArray[0] < 0) {
+										alert("Please Attach File.Before Uploading");
+									} else {
+										alert("Please Attach File.Before Uploading");
+
+									}
+									hideProgressbar();
+							},
+							onFailure:function()
+							{
+								alert("Error In File Uploading");
+								hideProgressbar();
+							}
+				} );
+		}
+		catch(ex)
+		{
+				alert(ex.message);
+		}
+}
+/***************************************************************************************************************************
+//Purpose : This function is used to Disable or Enable Element
+//Input : Element Id, Value Set
+//Output :
+//Developer Name : Jigar Kachhia(519688)
+//Date : 01/10/2011
+//**************************************************************************************************************************/
+function disableElement(ObjectionId,value)
+{
+	try {
+	
+		var element = ObjectionId;
+		if (typeof ObjectionId == 'string') {
+			element = document.getElementById(ObjectionId);
+		}
+		if(element==null || element==undefined)
+		{
+			return;
+		}
+		var obj=element.getElementsByTagName("INPUT");
+			
+		for(var i=0;i<obj.length;i++)
+		{
+			if(obj[i].type=="text")
+			{
+				if(value==true)
+				{
+					obj[i].className="texttag disabledcontrol";
+				}else
+				{
+					obj[i].className="";
+				}
+				obj[i].readOnly=value;
+			}else
+			{
+				obj[i].disabled=value;
+				if(obj[i].type=="button" && value==true)
+				{
+					obj[i].style.display="none";
+				}else if(obj[i].type=="button" && value==false){
+					obj[i].style.display="inline";
+				}
+			}
+		}
+		var objImg=element.getElementsByTagName("IMG");
+		for(i=0;i<objImg.length;i++)
+		{
+			objImg[i].disabled=value;
+		}
+		var objDiv=element.getElementsByTagName("SELECT");
+		for(i=0;i<objDiv.length;i++)
+		{
+			objDiv[i].disabled=value;
+		}
+		var objtxtArea=element.getElementsByTagName("TEXTAREA");
+		for(i=0;i<objtxtArea.length;i++)
+		{
+			objtxtArea[i].disabled=value;
+		}
+		
+	} catch (e) {
+		alert("disableElement"+e.message);
+	}
+}
+/**************************************************************************************************************************
+// Purpose : This function is used to Delete Row From Table
+// Input : TableId,StartIndex ,Tr Object Row Index
+// Output :
+// Developer Name : Jigar Kachhia(519688)
+// Date : 27/09/2011
+//**************************************************************************************************************************/
+function deleteRow(tableId, startIndex, rowIdx,AfterFunCalled) {
+	try{
+		
+		if (confirm('Do you want to Delete this Row?')) {
+			document.getElementById(tableId).deleteRow(rowIdx);
+			
+			if(AfterFunCalled!=undefined && AfterFunCalled!=null)
+			{
+				
+				reAssignTableId(tableId,startIndex,AfterFunCalled);
+			}
+			else
+			{
+				reAssignTableId(tableId,startIndex);
+			}
+		}
+		}
+		catch(ex)
+		{
+			alert(ex.message);
+		}
+
+}
+/***************************************************************************************************************************
+//Purpose : This function is to get Previous Node 
+//Input : Node/Element
+//Output :Node/Element
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function get_previoussibling(n)
+{
+	try
+	{
+		x=n.previousSibling;
+		while (x!=null && x.nodeType!=1)
+		{
+			  x=x.previousSibling;
+		}
+		return x;
+	}
+	catch(e)
+	{
+		alert(e.message);
+	}
+	return null;
+}
+/**************************************************************************************************************************
+// Purpose : This function is Add Multiple Row in Table
+// Input : TableId,StartIndex,FunctionName Which Called After Delete
+// Output :
+// Developer Name : Jigar Kachhia(519688)
+// Date : 27/09/2011
+//*************************************************************************************************************************/
+function addRows(tableId, startIndex, AfterFunCalled, isFirstRowDelete) {
+	try{
+		
+		var table=tableId;
+		if (typeof tableId == 'string')
+		{
+			table = document.getElementById(tableId);
+		}
+		var rowCount = table.rows.length;
+		var row = table.insertRow(rowCount);
+		var colCount = table.rows[startIndex].cells.length;
+
+		for( var i = 0; i < colCount; i++) 
+		{
+			var newcell = row.insertCell(i);
+			newcell.setAttribute("class", table.rows[startIndex].cells[i]
+					.getAttribute("class"));
+			newcell.setAttribute("align", table.rows[startIndex].cells[i]
+					.getAttribute("align"));
+
+				newcell.innerHTML = table.rows[startIndex].cells[i].innerHTML;
+				var chidCount = newcell.childNodes.length;
+				for ( var j = 0; j < chidCount; j++) 
+				{
+						switch (newcell.childNodes[j].type) {
+						case "text":
+							newcell.childNodes[j].value = "";
+							break;
+						case "hidden":
+							newcell.childNodes[j].value = "";
+							break;
+						case "checkbox":
+							newcell.childNodes[j].checked = false;
+							break;
+						case "select-one":
+							newcell.childNodes[j].selectedIndex = 0;
+							break;
+						case "textarea":
+							newcell.childNodes[j].value = "";
+							break;
+						case "radio":
+							newcell.childNodes[j].checked = false;
+							break;
+						case "select-multiple":
+							for ( var k = 0; k < newcell.childNodes[j].options.length; k++) {
+								newcell.childNodes[j].options[k].selected = false;
+							}
+							break;
+						
+						}
+				}
+			
+		}
+		reAssignTableId(table.id,startIndex,AfterFunCalled,isFirstRowDelete);
+		}
+		catch(ex)
+		{
+			alert("AddRow Error :"+ex.message);
+		}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Used to Fixed Decimal Point 
+//Input : Element Object,Decimal Place,Sep
+//Output :Decimal
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function fixFixed(fld, dec, sep) { // fixed decimal fields
+
+	if(fld.value=="")
+		fld.value="0.00";
+	if (!fld.value.length || fld.disabled)
+		return true; // blank fields are the domain of requireValue
+	var val = fld.value;
+	if (typeof (sep) != 'undefined')
+		val = val.replace(new RegExp(sep, 'g'), '');
+	val = new Number(fld.value);
+
+	if (isNaN(val)) { // parse error
+		status = 'The ' + fieldname(fld) + ' field must contain a number.';
+		return false;
+	}
+	var sign = (val < 0 ? '-' : '');
+	val = Number(Math.round(Math.abs(val) * Math.pow(10, dec))).toString();
+	while (val.length < dec)
+		val = '0' + val;
+	var len = val.length;
+	val = sign + (len == dec ? '0' : val.substring(0, len - dec)) + '.'
+			+ val.substring(len - dec, len);
+	fld.value = val;
+	// var field = new Number(fld.value);
+
+	return true;
+
+}
+/***************************************************************************************************************************
+//Purpose : This function is Check Dot is Allowed or Not 
+//Input : Element Object,is Dot allowed true/false
+//Output :true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function checkForDot(obj, isDotAvail) {
+	var regExpForOneDot = new RegExp(/^[0-9]*$|^[0-9]*\.[0-9]*$/);
+	var regExpForOnlyNum = new RegExp(/^[0-9]*$/);
+	if (isDotAvail == true) {
+		if (regExpForOneDot.test(obj.value)) {
+			return true;
+		} else {
+			alert("Please Fill Valid Number");
+			obj.value = "";
+			return false;
+		}
+	} else {
+		if (regExpForOnlyNum.test(obj.value)) {
+			return true;
+		} else {
+			alert("Please Fill Valid Number");
+			obj.value = "";
+			return false;
+		}
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is used to Check Multiple DropDown is Selected or not.
+//Input : TableId,DropDownName 
+//Output :true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function MulRowDropDown_isSelected(FieldName) {
+	var Obj= document.getElementsByName(FieldName);
+	var RowId =Obj.length;
+	var flag = true;
+	for ( var i = 0; i < RowId; i++) {
+		var mulRowDropDown = Obj[i];
+		if (mulRowDropDown.value == "" || mulRowDropDown.value == "-1") {
+			mulRowDropDown.focus();
+			return false;
+		}
+	}
+	return true;
+}
+/***************************************************************************************************************************
+//Purpose : This function is used to Check Multiple TextBox has Value or Not.
+//Input :  TableId,TextBoxName
+//Output :true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+/***************************************************************************************************************************/
+function MulRowTextBox_isRequired(FieldName) {
+	var Obj = document.getElementsByName(FieldName);
+	var RowId = Obj.length;
+	var flag = true;
+	for ( var i = 0; i < RowId; i++) {
+		var mulRowTextBox =Obj[i];
+		if (trim(mulRowTextBox.value) == "") {
+			mulRowTextBox.focus();
+			return false;
+		}
+	}
+	return true;
+}
+/***************************************************************************************************************************
+//Purpose : This function is used to trim Space From String
+//Input :  String
+//Output :String
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function trim(stringToTrim) {
+	return stringToTrim.replace(/^\s+|\s+$/g, "");
+}
+/***************************************************************************************************************************
+//Purpose : This function is used to Left trim Space From String
+//Input :  String
+//Output :String
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+/***************************************************************************************************************************/
+function ltrim(stringToTrim) {
+	return stringToTrim.replace(/^\s+/, "");
+}
+/***************************************************************************************************************************
+//Purpose : This function is used to Right trim Space From String
+//Input :  String
+//Output :String
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+/***************************************************************************************************************************/
+function rtrim(stringToTrim) {
+	return stringToTrim.replace(/\s+$/, "");
+}
+/***************************************************************************************************************************
+//Purpose : This function is allowed Only Decimal Key  
+//Input : event 
+//Output :true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function isNumberKey(e) {
+
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	// control keys
+	if ((key == null) || (key == 0) || (key == 8) || (key == 9) || (key == 13)
+			|| (key == 27))
+		return true;
+	// numbers
+	else if ((("0123456789").indexOf(keychar) > -1))
+		return true;
+	else
+		return false;
+}
+/***************************************************************************************************************************
+/*Purpose : This function is allowed Only Decimal 
+/*Input :  event
+/*Output :true/false
+/*Developer Name : Jigar Kachhia(519688)
+/*Date : 27/09/2011
+/***************************************************************************************************************************/
+function isDecimalKey(e,obj) 
+{
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	// control keys
+	if ((key == null) || (key == 0) || (key == 8) || (key == 9) || (key == 13)
+			|| (key == 27))
+		return true;
+	// numbers
+	else if ((("0123456789").indexOf(keychar) > -1))
+		return true;
+	else if (((".").indexOf(keychar) > -1))
+		return true;
+	else
+		return false;
+}
+/***************************************************************************************************************************
+/*Purpose : This function is append decimal place 2 if their is no decimal place or 1 decimal point 
+/*Input :  String(Make sure that you enter Number Only)
+/*Output : String
+/*Developer Name : Jigar Kachhia(519688)
+/*Date : 27/09/2011
+/***************************************************************************************************************************/
+function checkAmount(lThis) {
+	var lStr = new String(lThis);
+	if (lStr.indexOf(".") == -1)
+		lStr += '.00';
+	if (lStr.indexOf(".") == lStr.length - 1)
+		lStr += '00';
+	if (lStr.indexOf(".") == lStr.length - 2)
+		lStr += '0';
+	lStr = lStr.substr(0, lStr.indexOf(".") + 3);
+
+	return lStr;
+}
+/***************************************************************************************************************************
+//Purpose : This function is check weather entered year is valid or not 
+//Input : Element Object(this)
+//Output : true/false
+//Developer Name : Anjali Choubey(348552)
+//Date : 27/09/2011
+//**************************************************************************************************************************/
+function isYear(obj,minYear,maxYear)
+{
+	//alert("inside isYear"+obj.value);
+	
+	var strMinYear = 1900;
+	if(minYear!=undefined && minYear!='' && parseInt(minYear)>0)
+	{
+		strMinYear =parseInt(minYear);
+	}
+	var strMaxYear = 2100;
+	if(maxYear!=undefined && maxYear!='' && parseInt(maxYear)>0)
+	{
+		strMaxYear =parseInt(maxYear);
+	}
+	var strYear = obj.value;
+	var objName=obj.name;
+	var pattern = /^\d{4}$/;
+	if(strYear.length<=0)
+	{
+		return true;
+	}
+   	if(!(pattern.test(obj.value)))
+   	{
+   		alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+   		obj.value='';
+		return false;
+   	}	
+	if(strYear!=null && strYear.length>0)
+	{
+		if (strYear.length != 4 || strYear == 0 || strYear < strMinYear || strYear > strMaxYear) 
+		{
+			alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+			obj.value='';
+			obj.focus();
+			return false;
+		}
+	}
+	return true;
+}
+/***************************************************************************************************************************
+//Purpose : This function is check weather entered financial year is valid or not 
+//Input : Element Object(this)
+//Output : true/false
+//Developer Name : Deepak Patel(471761)
+//Date : 15/04/2013
+//**************************************************************************************************************************/
+function isFinYearTxt(obj,minYear,maxYear)
+{
+	//alert("inside isYear"+obj.value);
+	var strMinYear = 1900;
+	if(minYear!=undefined && minYear!='' && parseInt(minYear)>0)
+	{
+		strMinYear =parseInt(minYear);
+	}
+	var strMaxYear = 2100;
+	if(maxYear!=undefined && maxYear!='' && parseInt(maxYear)>0)
+	{
+		strMaxYear =parseInt(maxYear);
+	}
+	try{
+	
+	var strYearFull = obj.value;
+	var strYear = strYearFull.split("-")[0];
+	var strYear1 = strYearFull.split("-")[1];
+	var pattern = /^\d{4}$/;
+	if(strYearFull.length<=0)
+	{
+		return true;
+	}
+ 	if(strYear.length<=0 || !(pattern.test(strYear)) || strYear1==null || strYear1.length<=0 || !(pattern.test(strYear1)))
+ 	{
+ 		alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+ 		obj.value='';
+		return false;
+ 	}	
+	if(strYear!=null && strYear.length>0)
+	{
+		if (strYear.length != 4 || strYear == 0 || strYear < strMinYear || strYear > strMaxYear) 
+		{
+			alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+			obj.value='';
+			obj.focus();
+			return false;
+		}
+	}
+	if(strYear1!=null && strYear1.length>0)
+	{
+		if (strYear1.length != 4 || strYear1 == 0 || strYear1 < strMinYear || strYear1 > strMaxYear) 
+		{
+			alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+			obj.value='';
+			obj.focus();
+			return false;
+		}
+	}
+	if((parseInt(strYear)+1) != parseInt(strYear1)){
+		alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+		obj.value='';
+		obj.focus();
+		return false;
+	}
+	}catch(e){
+		alert("Please enter a valid 4 digit year between " + strMinYear + " and "+ strMaxYear);
+		obj.value='';
+		obj.focus();
+		return false;
+	}
+	return true;
+}
+/***************************************************************************************************************************
+//Purpose : This function is check weather entered date is Future Date or Not 
+//Input : Either Object Id or this
+//Output : true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 04/10/2011
+//**************************************************************************************************************************/
+function isFutureDate(dateId)
+{
+	var element = dateId;
+	if (typeof dateId == 'string') {
+		element = document.getElementById(dateId);
+	}
+	var strDate=element.value
+	if(strDate.length==10 && checkDate(element.name,'Enter Valid Date',''))
+	{
+		var toDate= new Date().setFullYear(strDate.split('/')[2],strDate.split('/')[1]-1,strDate.split('/')[0]);
+		var now=new Date();
+		if(toDate > now)
+		{ return true; }
+		else
+		{ return false; }
+	}
+	else{
+		element.focus();
+		return false;
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is check weather entered date is Past Date or Not 
+//Input : Either Object Id or this
+//Output : true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 04/10/2011
+//**************************************************************************************************************************/
+function isPastDate(dateId)
+{
+	var element = dateId;
+	if (typeof dateId == 'string') {
+		element = document.getElementById(dateId);
+	}
+	
+	var strDate=element.value;
+	if(strDate.length==10 && checkDate(element.name,'Enter Valid Date',''))
+	{
+		var toDate= new Date().setFullYear(strDate.split('/')[2],strDate.split('/')[1]-1,strDate.split('/')[0]);
+		var now=new Date();
+		if(toDate < now)
+		{ return true; }
+		else
+		{ return false; }
+	}
+	else
+	{
+		element.focus();
+		return false;
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is check From date is less than to Date 
+//Input : Either From Object Id or this,Either To Object Id or this
+//Output : true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 04/10/2011
+//**************************************************************************************************************************/
+function dateComparision(fromDateId,toDateId)
+{
+	var elementFrom = fromDateId;
+	if (typeof fromDateId == 'string') {
+		elementFrom = document.getElementById(fromDateId);
+	}
+	var elementTo = toDateId;
+	if (typeof toDateId == 'string') {
+		elementTo = document.getElementById(toDateId);
+	}
+	
+	var strFromDate=elementFrom.value;
+	var strToDate=elementTo.value;
+	if(strFromDate.length==10 && strToDate==10 && checkDate(elementFrom.name,'Enter Valid Date','') && checkDate(elementTo.name,'Enter Valid Date',''))
+	{
+		var fromDate= new Date().setFullYear(strFromDate.split('/')[2],strFromDate.split('/')[1]-1,strFromDate.split('/')[0]);
+		var toDate=new Date().setFullYear(strToDate.split('/')[2],strToDate.split('/')[1]-1,strToDate.split('/')[0]);
+		if(fromDate <= toDate)
+		{ return true; }
+		else
+		{ return false; }
+	}else{
+		
+		return false;
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is User to Allow Number Or Letter 
+//Input : Event and Object(this)
+//Output : true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 10/10/2011
+//**************************************************************************************************************************/
+function allowNumberOrLetter(e,obj)
+{
+	var key;
+	var keychar;
+	
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	if(key===8 || key===0){return true;}
+	
+	keychar = String.fromCharCode(key);
+	
+	
+	var r = new RegExp("[0-9a-zA-Z \u0900-\u097F \r]", "g");
+	if(keychar.match(r) == null)
+	{
+		return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is User to Allow Number Or Letter or Slash(Back or Forword)
+//Input : Event and Object(this)
+//Output : true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 10/10/2011
+//**************************************************************************************************************************/
+function allowNumberOrLetterOrSlash(e,obj)
+{
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	
+	var r = new RegExp("[0-9a-zA-Z \u0900-\u097F \r \\\\]", "g");
+	if(keychar.match(r) == null)
+	{
+			return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+function checkOnlyNumber(str)
+{
+	var flag=false;
+	for(var i=0;i<str.length;i++)
+	{
+		if(("0123456789 .").indexOf(str.charAt(i))==-1)
+		{
+			flag=true;
+			break;
+		}
+	}
+	return flag;
+}
+function allowNumberOrLetterOrSlashOrSpace(e,obj)
+{
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	// control keys
+	
+	var r = new RegExp("[0-9a-zA-Z \u0900-\u097F \r \\\\]", "g");
+	if ((key == null) || (key == 0) || (key == 8) || (key == 9) || (key == 13) || (key == 27))
+	{
+		return true;
+	// numbers
+	}else if(keychar.match(r)!=null)
+	{
+		return true;
+	}
+	else if ((("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz,_-/. ").indexOf(keychar) > -1))
+	{
+			if((obj.value.length-1 == obj.value.lastIndexOf(" ") || obj.value.length-1 == obj.value.lastIndexOf("-") ) && obj.value.length>0 && (keychar==' ' || keychar=='-'))
+			{
+				return false;
+			}
+			else
+			{
+					return true;
+			}		
+	}
+	else
+	{
+		return false;
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is User to Allow Letter Only 
+//Input : Event and Object(this)
+//Output : true/false
+//Developer Name : Jigar Kachhia(519688)
+//Date : 10/10/2011
+//**************************************************************************************************************************/
+function allowLetter(e,obj)
+{
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	
+	
+	var r = new RegExp("[a-zA-Z \u0900-\u097F \r]", "g");
+	if(keychar.match(r) == null)
+	{
+		return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+function allowLetterOrSpace(e,obj)
+{
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	
+	if(key===8 || key===0){return true;}
+	
+	var r = new RegExp("[a-zA-Z \u0900-\u097F \r]", "g");
+	if(keychar.match(r) == null)
+	{
+		return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Count Header and Details  
+//Input : Div Id,Table Id ,Start Index
+//Output : HeaderCount~DetailCount
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+function countHdrAndDtl(divId,tableId,startIndex)
+{
+		var totalHdr=0;
+		var totalDtl=0;
+
+		var totalDivBlock=document.getElementsByTagName("DIV");
+		for(i=0;i<totalDivBlock.length;i++)
+		{
+			if(totalDivBlock[i].id==divId)
+			{
+
+				totalHdr+=new Number(1);
+				var tmpTblElement=totalDivBlock[i].getElementsByTagName("TABLE");
+				for(var j=0;j<tmpTblElement.length;j++)
+				{
+					if(tmpTblElement[j].id.indexOf(tableId)>=0)
+					{
+						totalDtl+=new Number(tmpTblElement[j].rows.length-startIndex);	
+						
+					}
+					
+				}
+			}
+		}
+		return totalHdr+"~"+totalDtl;
+}
+
+/***************************************************************************************************************************
+//Purpose : This function is Use to Find Head And Their Respective Details  
+//Input : Div Id,Table Id ,Start Index,
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+function countBlock(divId,tableId,startIndex)
+{
+	var totalHdr=0;
+	var totalDtl='';
+	var totalDivBlock=document.getElementsByTagName("DIV");
+	for(i=0;i<totalDivBlock.length;i++)
+	{
+		if(totalDivBlock[i].id==divId)
+		{
+
+			totalHdr+=new Number(1);
+			var tmpTblElement=totalDivBlock[i].getElementsByTagName("TABLE");
+			
+			for(var j=0;j<tmpTblElement.length;j++)
+			{
+				if(tmpTblElement[j].id.indexOf(tableId)>=0)
+				{
+					if(totalHdr>1)
+					totalDtl+="~";
+						
+					totalDtl+=new Number(tmpTblElement[j].rows.length-startIndex);	
+					
+				}
+				
+			}
+		}
+	}
+	return totalHdr+"/"+totalDtl;
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Add Block  
+//Input : Div Id,Table Id ,Start Index,After Function Name
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+function addBlock(divId,tableId,startIndex,AfterFunCalled)
+{
+	try
+	{
+		var totalHdr=0;
+		var totalDtl=0;
+
+		var countBlock=countHdrAndDtl(divId,tableId,startIndex);
+		var countHdrorDtl=countBlock.split("~");
+		totalHdr=countHdrorDtl[0];
+		totalDtl=countHdrorDtl[1];
+		var divBlock=document.getElementById(divId);
+		var tmpDivBlock=document.createElement("div");
+		var tmpBtnBlockDel="<fieldset class='tabstyle'><legend align='right' id='headingMsg'></legend><input type='button' class='buttontag' value='Delete This Claim' onClick='deleteBlock(this,\""+divId+"\",\""+tableId+"\",\""+startIndex+"\")' /><br>";
+		tmpDivBlock.innerHTML=tmpBtnBlockDel+divBlock.innerHTML+"</fieldset>";
+		tmpDivBlock.id=divId;
+		divGenerated(tmpDivBlock,tableId,totalHdr,startIndex,AfterFunCalled);
+
+		var tmpTableElement=tmpDivBlock.getElementsByTagName("TABLE");
+		for(i=0;i<tmpTableElement.length;i++)
+		{
+			if(tmpTableElement[i].id==tableId)
+			{
+				tmpTableElement[i].id=tableId+totalHdr;
+				tableGenerated(tmpTableElement[i],startIndex,totalDtl);
+				var EndNode=document.getElementById("EndOfDiv");
+				EndNode.parentNode.insertBefore(tmpDivBlock,EndNode);
+				break;
+			}
+		}
+	}
+	catch(e)
+	{
+		alert(e.message);
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Div Generated  
+//Input : Div Obj,Table Id ,Row Id,Start Index,After Function Name
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+function divGenerated(divObj,tableId,RowId,startIndex,AfterFunCalled)
+{
+	try
+	{
+		var elementInput=divObj.getElementsByTagName("INPUT");
+		var elementSelect=divObj.getElementsByTagName("SELECT");
+		var elementTextArea=divObj.getElementsByTagName("TEXTAREA");
+		var elementIMG=divObj.getElementsByTagName("IMG");
+		for(i=0;i<elementInput.length;i++)
+		{
+			switch (elementInput[i].type){
+				case "text":
+							elementInput[i].value = "";
+							break;
+				case "checkbox":
+							elementInput[i].checked = false;
+							break;
+				case "radio":
+							elementInput[i].checked = false;
+							break;
+				case "button":
+							if(elementInput[i].name=="btnAddRow")
+							{
+								if(AfterFunCalled!=undefined && AfterFunCalled!="")
+								{
+									
+									elementInput[i].onclick =new Function("addBlockRows('"+divObj.id+"','"+tableId+"',"+tableId+RowId+","+startIndex+","+AfterFunCalled+")");
+								}
+								else
+								{
+									elementInput[i].onclick =new Function("addBlockRows('"+divObj.id+"','"+tableId+"',"+tableId+RowId+","+startIndex+")");
+								}
+							}
+							break;
+
+
+			}
+			elementInput[i].id=elementInput[i].name+RowId;
+		}
+		for(i=0;i<elementSelect.length;i++)
+		{
+			switch (elementSelect[i].type){
+				case "select-one":
+							elementSelect[i].selectedIndex = 0;
+							break;
+				case "select-multiple":
+							for ( var k = 0; k < elementSelect[i].options.length; k++) {
+								elementSelect[i].options[k].selected = false;
+							}
+							break;
+					
+			}
+			elementSelect[i].id=elementSelect[i].name+RowId;
+		}
+		for(i=0;i<elementTextArea.length;i++)
+		{
+			switch (elementTextArea[i].type){
+				case "textarea":
+							elementTextArea[i].value = "";
+							break;
+			}
+			elementTextArea[i].id=elementTextArea[i].name+RowId;
+		}
+		for(i=0;i<elementIMG.length;i++)
+		{
+			var txtNode=get_previoussibling(elementIMG[i]);
+			if(txtNode!=null && txtNode.tagName!=undefined && txtNode.tagName=="INPUT")
+			{
+				if(elementIMG[i].src!=undefined && elementIMG[i].src!="")
+				{
+					
+					if(elementIMG[i].src.indexOf("ico-calendar.gif")>0)
+					{
+						elementIMG[i].onclick =new Function("alert('HiDivs"+RowId+"')");
+					}
+				}
+			}
+		}
+	}
+	catch(e)
+	{
+		alert(e.message);
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Table Generate  
+//Input : Table Object,startIndex,RowId,After Function Called
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+function tableGenerated(table,startIndex,RowId,AfterFunCalled)
+{
+	try{
+		var rowCount = table.rows.length;
+		for(var i=rowCount-1;i>startIndex;i--)
+		{
+			table.deleteRow(i);
+		}
+		var elementInput=table.getElementsByTagName("INPUT");
+		var elementSelect=table.getElementsByTagName("SELECT");
+		var elementTextArea=table.getElementsByTagName("TEXTAREA");
+		var elementIMG=table.getElementsByTagName("IMG");
+		for(i=0;i<elementInput.length;i++)
+		{
+			switch (elementInput[i].type){
+				case "text":
+							elementInput[i].value = "";
+							break;
+				case "checkbox":
+							elementInput[i].checked = false;
+							break;
+				case "radio":
+							elementInput[i].checked = false;
+							break;
+			}
+			elementInput[i].id=elementInput[i].name+RowId;
+		}
+		for(i=0;i<elementSelect.length;i++)
+		{
+			switch (elementSelect[i].type){
+				case "select-one":
+							elementSelect[i].selectedIndex = 0;
+							break;
+				case "select-multiple":
+							for ( var k = 0; k < elementSelect[i].options.length; k++) {
+								elementSelect[i].options[k].selected = false;
+							}
+							break;
+					
+			}
+			elementSelect[i].id=elementSelect[i].name+RowId;
+		}
+		for(i=0;i<elementTextArea.length;i++)
+		{
+			switch (elementTextArea[i].type){
+				case "textarea":
+							elementTextArea[i].value = "";
+							break;
+			}
+			elementTextArea[i].id=elementTextArea[i].name+RowId;
+		}
+		for(i=0;i<elementIMG.length;i++)
+		{
+			var txtNode=get_previoussibling(elementIMG[i]);
+			if(txtNode.tagName!=undefined && txtNode.tagName=="INPUT")
+			{
+				if(elementIMG[i].src!=undefined && elementIMG[i].src!="")
+				{
+					if(elementIMG[i].src.indexOf("ico-calendar.gif")>0)
+					elementIMG[i].onclick =new Function("alert('HiTable"+txtNode.id+"')");
+				}
+
+			}
+			
+		}
+
+	}catch(e)
+	{
+		alert(e.message);
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Add Row In Detail Table Which is Use in Block  
+//Input : Div Id,Table Name,TableId,Start Index,After Function Called
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+
+function addBlockRows(divId,tablName,tableId, startIndex,AfterFunCalled) {
+
+	try {
+
+		var totalHdr=0;
+		var totalDtl=0;
+		var countBlock=countHdrAndDtl(divId,tablName,startIndex).split("~");
+		totalHdr=countBlock[0];
+		totalDtl=countBlock[1];
+		var table=tableId;
+		if (typeof tableId == 'string')
+		{
+			table = document.getElementById(tableId);
+		}
+		var rowCount = table.rows.length;
+		var row = table.insertRow(rowCount);
+		var colCount = table.rows[startIndex].cells.length;
+		var RowId = new Number(totalDtl);
+
+		for ( var i = 0; i < colCount; i++) {
+			var newcell = row.insertCell(i);
+			newcell.setAttribute("class", table.rows[startIndex].cells[i]
+					.getAttribute("class"));
+			newcell.setAttribute("align", table.rows[startIndex].cells[i]
+					.getAttribute("align"));
+			if (i == colCount - 1) {
+				if(AfterFunCalled!=undefined && AfterFunCalled!=null)
+				{
+				newcell.innerHTML = "<img src='images/CalendarImages/DeleteIcon.gif' width='12' onClick='deleteBlockRow(\""
+						+ divId 
+						+"\",\""
+						+ tablName
+						+"\",\""
+						+ table.id
+						+ "\","
+						+ startIndex
+						+ ",this.parentNode.parentNode.rowIndex),"+AfterFunCalled+"()'/>";
+				}
+				else
+				{
+					newcell.innerHTML = "<img src='images/CalendarImages/DeleteIcon.gif' width='12' onClick='deleteBlockRow(\"" 
+						+ divId 
+						+"\",\""
+						+ tablName
+						+"\",\""
+						+ table.id
+						+ "\","
+						+ startIndex
+						+ ",this.parentNode.parentNode.rowIndex)'/>";
+				}
+			} else {
+				newcell.innerHTML = table.rows[startIndex].cells[i].innerHTML;
+				var chidCount = newcell.childNodes.length;
+				var DtName;
+				for ( var j = 0; j < chidCount; j++) {
+					
+					if (newcell.childNodes[j].tagName == "IMG")
+					{
+						var txtNode=get_previoussibling(newcell.childNodes[j]);
+						if(txtNode.tagName!=undefined && txtNode.tagName=="INPUT")
+						{
+							if(newcell.childNodes[j].src!=undefined && newcell.childNodes[j].src!="")
+							{
+								if(newcell.childNodes[j].src.indexOf("ico-calendar.gif")>0)
+								newcell.childNodes[j].onclick =new Function("alert('"+txtNode.id+"')");
+							}
+						}
+					} 
+					else 
+					{
+
+						var tmpFlag = false;
+						switch (newcell.childNodes[j].type) {
+						case "text":
+							newcell.childNodes[j].value = "";
+							tmpFlag = true;
+							break;
+						case "hidden":
+							newcell.childNodes[j].value = "";
+							tmpFlag = true;
+							break;
+						case "checkbox":
+							newcell.childNodes[j].checked = false;
+							tmpFlag = true;
+							break;
+						case "select-one":
+							newcell.childNodes[j].selectedIndex = 0;
+							tmpFlag = true;
+							break;
+						case "textarea":
+							newcell.childNodes[j].value = "";
+							tmpFlag = true;
+							break;
+						case "radio":
+							newcell.childNodes[j].checked = false;
+							tmpFlag = true;
+							break;
+						case "select-multiple":
+							tmpFlag = true;
+							for ( var k = 0; k < newcell.childNodes[j].options.length; k++) {
+								newcell.childNodes[j].options[k].selected = false;
+							}
+							break;
+						}
+					
+						if (tmpFlag == true) 
+						{
+							newcell.childNodes[j].id = newcell.childNodes[j].name+RowId;
+						}
+					}
+
+				}
+			}
+		}
+		reAssignId(divId,tablName,startIndex);
+	} catch (ex) {
+		alert(ex.message);
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Delete Row From Block  
+//Input : Div Id,Table Name,TableId,Start Index,Row Index
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+
+function deleteBlockRow(divId,tableName,tableId,startIndex,rowindex)
+{
+	if(confirm('Do you want to Delete this Row'))
+	{
+		var table=document.getElementById(tableId);
+		table.deleteRow(rowindex);
+		reAssignId(divId,tableName,startIndex);
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Re Assign Id   
+//Input : Div Id,TableId,Start Index
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+function reAssignTableId(tableId,startIndex,AfterFunCalled,isFirstRowDelete)
+{	
+	try{
+
+		if (typeof tableId == 'string')
+		{
+			table = document.getElementById(tableId);
+		}
+		if(table==undefined || table==null)
+		{
+			return;
+		}
+		if(table.rows.length!=startIndex)
+		{			
+			var elementInput=table.rows[startIndex].getElementsByTagName("INPUT");
+			var elementSelect=table.rows[startIndex].getElementsByTagName("SELECT");
+			var elementTextArea=table.rows[startIndex].getElementsByTagName("TEXTAREA");
+			var elementIMG=document.getElementsByTagName("IMG");			
+			
+			//var elementIMG=table.rows[startIndex].getElementsByTagName("IMG");
+			var i,j;
+			
+			//Added by Ajit Jain for IFSC Code
+			
+			var elementSPAN=table.rows[startIndex].getElementsByTagName("span");
+			
+			for(i=0;i<elementSPAN.length;i++)
+			{				
+				var allElementInput=document.getElementsByClassName(elementSPAN[i].className);
+			
+				for(j=0;j<allElementInput.length;j++)
+				{
+					allElementInput[j].id=allElementInput[j].className+j;
+				}
+			}
+			
+			var elementDIV=table.rows[startIndex].getElementsByTagName("div");
+			
+			for(i=0;i<elementDIV.length;i++)
+			{				
+				var allElementInput=document.getElementsByClassName("autocomplete");
+			
+				for(j=0;j<allElementInput.length;j++)
+				{
+					allElementInput[j].id="ajaxAuto_txtIFSCCode"+j;
+				}
+			}
+			
+			for(i=0;i<elementInput.length;i++)
+			{
+				var allElementInput=document.getElementsByName(elementInput[i].name);
+				for(j=0;j<allElementInput.length;j++)
+				{
+					if(allElementInput[j].name == "txtIFSCCode" && table.rows.length-2 == j && isFirstRowDelete !== undefined)
+					{
+						allElementInput[j].readOnly=true;
+						allElementInput[j].disabled=true;
+						allElementInput[j].className="texttag disabledcontrol";
+						
+						allElementInput[j].style.backgroundImage = "";
+						allElementInput[j].style.backgroundPosition = "";
+						allElementInput[j].style.backgroundRepeat = "";
+					}
+					allElementInput[j].id=allElementInput[j].name+j;
+				}
+			}
+			for(i=0;i<elementSelect.length;i++)
+			{
+				var allElementSelect=document.getElementsByName(elementSelect[i].name);
+				for(j=0;j<allElementSelect.length;j++)
+				{
+					allElementSelect[j].id=allElementSelect[j].name+j;
+				}
+			}
+	
+			for(i=0;i<elementTextArea.length;i++)
+			{
+				var allElementTextArea=document.getElementsByName(elementTextArea[i].name);
+				for(j=0;j<allElementTextArea.length;j++)
+				{
+					allElementTextArea[j].id=allElementTextArea[j].name+j;
+				}
+			}
+			for(i=0;i<elementIMG.length;i++)
+			{
+				//alert("image element name.."+elementIMG[i].name);
+				if(elementIMG[i].name != "" && elementIMG[i].name != undefined)
+				{	
+				var allElementImg=document.getElementsByName(elementIMG[i].name);
+				for(j=0;j<allElementImg.length;j++)
+				{
+					//alert("in elementIMG.length for loop assigning ids");
+					allElementImg[j].id=allElementImg[j].name+j;
+				}
+				}
+				var txtNode=get_previoussibling(elementIMG[i]);
+				if(txtNode!=null && txtNode.tagName!=undefined && txtNode.tagName=="INPUT")
+				{
+					if(elementIMG[i].src!=undefined && elementIMG[i].src!="")
+					{
+						if(elementIMG[i].src.indexOf("ico-calendar.gif")>0)
+						elementIMG[i].onclick =new Function("window_openID('"+txtNode.id+"', 375, 570)");
+					}
+				}
+			}
+			var FRow=1;
+			if(isFirstRowDelete!=undefined && isFirstRowDelete!=null && isFirstRowDelete==true)
+			{
+				FRow=0;
+			}
+				var rowCount = table.rows.length;
+				var colCount = table.rows[startIndex].cells.length;
+				for(j=startIndex+FRow;j<rowCount;j++)
+				{
+					for ( i = 0; i < colCount; i++) 
+					{
+						if (i == colCount - 1) 
+						{
+	
+							if(AfterFunCalled!=undefined && AfterFunCalled!=null && AfterFunCalled!=NaN)
+							{
+								table.rows[j].cells[i].innerHTML = "<img src='images/CalendarImages/DeleteIcon.gif' width='12' onClick='deleteRow(\""
+									+ table.id
+									+ "\","
+									+ startIndex
+									+ ",this.parentNode.parentNode.rowIndex," 
+									+ "\""
+									+ AfterFunCalled+"\"" 
+									+ "),"+AfterFunCalled+"()'/>";
+							}
+							else
+							{
+								table.rows[j].cells[i].innerHTML = "<img src='images/CalendarImages/DeleteIcon.gif' width='12' onClick='deleteRow(\"" 
+									+ table.id
+									+ "\","
+									+ startIndex
+									+ ",this.parentNode.parentNode.rowIndex)'/>";
+									
+					}
+							}
+						} 
+					
+					}
+			}
+		}
+		catch(ex)
+		{
+			alert("Reassign Table Id Error:"+ex.message);
+		}
+}
+function reAssignId(divId,tableId,startIndex)
+{
+	try{
+		
+		var divObj=document.getElementById(divId);
+		var divElementInput=divObj.getElementsByTagName("INPUT");
+		var divElementSelect=divObj.getElementsByTagName("SELECT");
+		var divElementTextArea=divObj.getElementsByTagName("TEXTAREA");
+		for(var i=0;i<divElementInput.length;i++)
+		{
+			var allElementInput=document.getElementsByName(divElementInput[i].name);
+			for(var j=0;j<allElementInput.length;j++)
+			{
+				allElementInput[j].id=allElementInput[j].name+j;
+			}
+		}
+		for(var i=0;i<divElementSelect.length;i++)
+		{
+			var allElementSelect=document.getElementsByName(divElementSelect[i].name);
+			for(var j=0;j<allElementSelect.length;j++)
+			{
+				allElementSelect[j].id=allElementSelect[j].name+j;
+			}
+		}
+
+		for(var i=0;i<divElementTextArea.length;i++)
+		{
+			var allElementTextArea=document.getElementsByName(divElementTextArea[i].name);
+			for(var j=0;j<allElementTextArea.length;j++)
+			{
+				allElementTextArea[j].id=allElementTextArea[j].name+j;
+			}
+		}
+
+		
+		var table=document.getElementById(tableId);
+		var elementInput=table.rows[startIndex].getElementsByTagName("INPUT");
+		var elementSelect=table.rows[startIndex].getElementsByTagName("SELECT");
+		var elementTextArea=table.rows[startIndex].getElementsByTagName("TEXTAREA");
+		var elementIMG=document.getElementsByTagName("IMG");
+		
+		for(var i=0;i<elementInput.length;i++)
+		{
+			var allElementInput=document.getElementsByName(elementInput[i].name);
+			for(var j=0;j<allElementInput.length;j++)
+			{
+				allElementInput[j].id=allElementInput[j].name+j;
+			}
+		}
+		for(var i=0;i<elementSelect.length;i++)
+		{
+			var allElementSelect=document.getElementsByName(elementSelect[i].name);
+			for(var j=0;j<allElementSelect.length;j++)
+			{
+				allElementSelect[j].id=allElementSelect[j].name+j;
+			}
+		}
+
+		for(var i=0;i<elementTextArea.length;i++)
+		{
+			var allElementTextArea=document.getElementsByName(elementTextArea[i].name);
+			for(var j=0;j<allElementTextArea.length;j++)
+			{
+				allElementTextArea[j].id=allElementTextArea[j].name+j;
+			}
+		}
+		for(i=0;i<elementIMG.length;i++)
+		{
+			var txtNode=get_previoussibling(elementIMG[i]);
+			if(txtNode!=null && txtNode.tagName!=undefined && txtNode.tagName=="INPUT")
+			{
+				if(elementIMG[i].src!=undefined && elementIMG[i].src!="")
+				{
+					if(elementIMG[i].src.indexOf("ico-calendar.gif")>0)
+					elementIMG[i].onclick =new Function("alert('HiTable"+txtNode.id+"')");
+				}
+			}
+		}
+	}catch(e)
+	{
+		alert(e.message);
+	}
+}
+/***************************************************************************************************************************
+//Purpose : This function is Use to Delete Block  
+//Input : Obj,Div Id,Table Name,Start Index
+//Output : 
+//Developer Name : Jigar Kachhia(519688)
+//Date : 14/10/2011
+//**************************************************************************************************************************/
+
+function deleteBlock(obj,divId,tableName,startIndex)
+{
+	if(confirm('Do you want to Delete this Block'))
+	{
+		var divDelObj=obj.parentNode.parentNode;
+		var parentObj=divDelObj.parentNode;
+		parentObj.removeChild(divDelObj);
+		reAssignId(divId,tableName,startIndex)
+	}
+}
+
+/***************************************************************************************************************************
+//Purpose	        : This function is used to Called Ajax And Field In DropDown  
+//Input				: targetObj,url,parameter
+//Output			: NA
+//Developer Name    : Jigar Kachhia(519688)
+//Date              : 01/10/2011
+//**************************************************************************************************************************/
+function rndAjaxforDropDown(targetObj,url,parameter,isRecovery)
+{
+	try{
+		showProgressbar();
+	var myAjax = new Ajax.Request(url,
+			{
+						method: 'post',
+						parameters: encodeURI(parameter),
+						onSuccess: function(data)
+						{ 
+								hideProgressbar();	
+								var root = data.responseXML.documentElement;
+								var responseNodes = root.getElementsByTagName("response");
+								var itemList = [];
+								if (responseNodes.length > 0) {
+										var responseNode = responseNodes[0];
+										var itemNodes = responseNode.getElementsByTagName("item");
+											try
+											{
+												if(targetObj.length!=null)
+												{
+													for(var i=0;i<targetObj.length;i++)
+													{
+														fillInDropDown(targetObj[i],itemNodes,isRecovery);
+													}
+													
+												}else
+												{
+													fillInDropDown(targetObj,itemNodes,isRecovery);
+												}
+											}
+											catch(ex)
+											{
+												fillInDropDown(targetObj,itemNodes,isRecovery);
+											}
+										
+								}
+						},
+						onFailure:function()
+						{
+							hideProgressbar();
+						}
+			} );
+	}
+	catch(ex)
+	{
+			hideProgressbar();
+			alert(ex.message);
+	}
+
+}
+/***************************************************************************************************************************
+//Purpose	        : This function is used to Fill Ajax Value in Drop Down 
+//Input				: targetObj,ItemNodes
+//Output			: NA
+//Developer Name    : Jigar Kachhia(519688)
+//Date              : 01/10/2011
+//**************************************************************************************************************************/
+function fillInDropDown(targetObj,itemNodes,isRecovery)
+{
+	clearDropDown(targetObj);
+	for (i=0; i<itemNodes.length; i++) 
+	{
+		nameNodes = itemNodes[i].getElementsByTagName("name");
+		valueNodes = itemNodes[i].getElementsByTagName("value");
+		if (nameNodes.length > 0 && valueNodes.length > 0) 
+		{
+			name = nameNodes[0].firstChild ? nameNodes[0].firstChild.nodeValue : "";
+			value = valueNodes[0].firstChild ? valueNodes[0].firstChild.nodeValue: "";
+			var objOption = document.createElement("option");
+			if(isRecovery!=undefined && isRecovery!=false)
+			{
+				var tmp=name.split(":");
+				objOption.text = tmp[0];
+			}else
+			{
+				objOption.text = name;
+			}
+			objOption.value = value;
+			if(document.all && !window.opera)
+			  {
+				try 
+				{
+					targetObj.add(objOption,null);// standards compliant; doesn't work in IE
+				}
+				catch(ex)
+				{
+					targetObj.add(objOption); // IE only
+				}
+				
+			  }
+			 else
+			  {
+				 try 
+				{
+					 targetObj.add(objOption,null);// standards compliant; doesn't work in IE
+				}
+				catch(ex)
+				{
+					targetObj.add(objOption); // IE only
+				}
+			  }
+
+		}
+	}
+}
+/***************************************************************************************************************************
+//Purpose	        : This function is used to Clear Drop Down Value 
+//Input				: Object/ ObjectId
+//Output			: NA
+//Developer Name    : Jigar Kachhia(519688)
+//Date              : 01/10/2011
+//**************************************************************************************************************************/
+function clearDropDown(object)
+{
+	var element = object;
+	if (typeof dateId == 'string') {
+		element = document.getElementById(object);
+	}
+	for(var i=element.length;i>=0;i--)
+	{
+		element.remove(i);
+	}   
+}
+/***************************************************************************************************************************
+//Purpose	        : This function is used to Disabled Text Box  
+//Input				: targetObj,val
+//Output			: NA
+//Developer Name    : Jigar Kachhia(519688)
+//Date              : 02/10/2011
+//**************************************************************************************************************************/
+function disableTextBox(obj,val)
+{
+	if(val==true)
+	{
+		obj.className="texttag disabledcontrol";
+		obj.readOnly=true;
+		obj.value="";
+	}
+	else
+	{
+		obj.className="";
+		obj.readOnly=false;
+
+	}
+}
+/***************************************************************************************************************************
+//Purpose	        : This function is used to Fire Event  
+//Input				: targetObj,event
+//Output			: NA
+//Developer Name    : Jigar Kachhia(519688)
+//Date              : 02/10/2011
+//**************************************************************************************************************************/
+function fireEvent(obj,evt){
+	
+	var fireOnThis = obj;
+	if( document.createEvent ) {
+	  var evObj = document.createEvent('MouseEvents');
+	  evObj.initEvent( evt, true, false );
+	  fireOnThis.dispatchEvent(evObj);
+	} else if( document.createEventObject ) {
+	  fireOnThis.fireEvent('on'+evt);
+	}
+}
+
+/*	Function - setNewDefaultCombo : to be used to set combo with only one default select option.
+ * 	Parameter: Id of the component on which operation to be performed.
+ *  Return: No return values.
+ *  By Deepak Patel 471761
+ */
+function setNewDefaultCombo(tempCombo){
+	tempCombo.options.length = 0;
+	tempCombo.options[tempCombo.length] = new Option("--Select--","-1");
+	tempCombo.value = "-1";
+}
+
+
+function onFocusAmt(com){
+	var amtValue=com.value;
+	//com.value=amtValue.replaceAll(",","");
+	com.select();
+}
+
+
+
+
+
+function isDropDownSelected(cmbId)
+{
+	var comboVal= document.getElementById(cmbId).value;
+	if(comboVal=='-1' || comboVal=="")
+	{
+		return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+
+
+String.prototype.replaceAll=function(s1, s2) 
+{ 
+return this.replace(new RegExp(s1,"g"), s2); 
+}
+
+
+function numberFormatChk()
+{			
+	if(!((window.event.keyCode > 47 && window.event.keyCode < 58) ))
+	{
+		window.event.keyCode = 0;
+	}			
+}
+
+
+function textFormat()
+{			
+	if(!((window.event.keyCode > 64 && window.event.keyCode < 91 || window.event.keyCode >= 97 && window.event.keyCode <= 122 || window.event.keyCode == 32) ))
+	{
+		window.event.keyCode = 0;
+	}			
+}
+
+function validSpace(f)
+{
+      f.value=f.value.replace(/^\s+|\s+$/g,'').replace(/\s\s+/g,' ');  
+      return true; 
+} 
+
+function isDateFormat(e)
+{
+	var key;
+	var keychar;
+	if (window.event)
+		key = window.event.keyCode;
+	else if (e)
+		key = e.which;
+	else
+		return true;
+	keychar = String.fromCharCode(key);
+	// control keys
+	if ((key == null) || (key == 0) || (key == 8) || (key == 9) || (key == 13)
+			|| (key == 27))
+		return true;
+	// numbers
+	else if ((("0123456789\-/").indexOf(keychar) > -1))
+			return true;
+	else
+		return false;
+}
+function isValidDate(obj)
+{
+	dt=/^(((((0[1-9])|(1\d)|(2[0-8]))\/((0[1-9])|(1[0-2])))|((31\/((0[13578])|(1[02])))|((29|30)\/((0[1,3-9])|(1[0-2])))))\/((2[0-9][0-9][0-9])|(19[0-9][0-9])))|((29\/02\/(19|20)(([02468][048])|([13579][26]))))$/;
+	if (!dt.test(obj.value) && obj.value!="")
+	{
+		alert("Please Enter Valid Date");
+		if(obj.disabled==false)
+		{
+			obj.value='';
+			obj.focus();
+		}
+		return false;
+	}
+	return true;
+}
+function formatAllCurrencyField()
+{
+	try
+	{
+		var allElement=document.getElementsByTagName("INPUT");
+		for(var i=0;i<allElement.length;i++)
+		{
+			if(allElement[i].type=="text")
+			{
+				var str=allElement[i].onblur+"";
+				var myRegExp = /onBlurAmountFormat/;
+				if(str.search(myRegExp)>0)
+				{
+					var amount=amtReplaceAll(allElement[i].value);
+					allElement[i].value= amtPlaceAll(amount,2,1);
+					allElement[i].style.textAlign="right"; 
+				}
+			}
+		}
+	}catch(e)
+	{
+	}
+}
+
+function onBlurAllowNumber(obj)
+{
+	var t=obj.value*1;
+	if(isNaN(t))
+	{
+		alert("Please Enter Number Only");
+		obj.value='';
+	}
+}
+
+//date validation for format dd/mm/yyyy
+//call : isDate
+//argument : date string
+//return : true if valid. else false.
+//example : var isvalidDate = isDate("15/11/2011");
+//supporting/used functions : isInteger, stripCharsInBag, daysInFebruary,
+//DaysArray, isDate,
+//added by deepak patel.
+
+var dtCh= "/";
+var minYear=1900;
+var maxYear=2100;
+
+function isInteger(s){
+	var i;
+	for (i = 0; i < s.length; i++){   
+		// Check that current character is number.
+		var c = s.charAt(i);
+		if (((c < "0") || (c > "9"))) return false;
+	}
+	// All characters are numbers.
+	return true;
+}//added by deepak patel.
+
+function stripCharsInBag(s, bag){
+	var i;
+	var returnString = "";
+	// Search through string's characters one by one.
+	// If character is not in bag, append to returnString.
+	for (i = 0; i < s.length; i++){   
+		var c = s.charAt(i);
+		if (bag.indexOf(c) == -1) returnString += c;
+	}
+	return returnString;
+}//added by deepak patel.
+
+function daysInFebruary (year){
+	// February has 29 days in any year evenly divisible by four,
+	// EXCEPT for centurial years which are not also divisible by 400.
+	return (((year % 4 == 0) && ( (!(year % 100 == 0)) || (year % 400 == 0))) ? 29 : 28 );
+}//added by deepak patel.
+function DaysArray(n) {
+	for (var i = 1; i <= n; i++) {
+		this[i] = 31;
+		if (i==4 || i==6 || i==9 || i==11) {this[i] = 30;}
+		if (i==2) {this[i] = 29;}
+	} 
+	return this;
+}//added by deepak patel.
+
+function isDate(dtStr){
+	if(dtStr.length>0)
+	{
+		var daysInMonth = DaysArray(12);
+		var pos1=dtStr.indexOf(dtCh);
+		var pos2=dtStr.indexOf(dtCh,pos1+1);
+		var strDay=dtStr.substring(0,pos1);
+		var strMonth=dtStr.substring(pos1+1,pos2);
+		var strYear=dtStr.substring(pos2+1);
+		strYr=strYear;
+		if (strDay.charAt(0)=="0" && strDay.length>1) strDay=strDay.substring(1);
+		if (strMonth.charAt(0)=="0" && strMonth.length>1) strMonth=strMonth.substring(1);
+		for (var i = 1; i <= 3; i++) {
+			if (strYr.charAt(0)=="0" && strYr.length>1) strYr=strYr.substring(1);
+		}
+		month=parseInt(strMonth);
+		day=parseInt(strDay);
+		year=parseInt(strYr);
+		if (pos1==-1 || pos2==-1){
+			alert("The date format should be : dd/mm/yyyy");
+			return false;
+		}
+		if (strMonth.length<1 || month<1 || month>12){
+			alert("Please enter a valid month");
+			return false;
+		}
+		if (strDay.length<1 || day<1 || day>31 || (month==2 && day>daysInFebruary(year)) || day > daysInMonth[month]){
+			alert("Please enter a valid day");
+			return false;
+		}
+		if (strYear.length != 4 || year==0 || year<minYear || year>maxYear){
+			alert("Please enter a valid 4 digit year between "+minYear+" and "+maxYear);
+			return false;
+		}
+		if (dtStr.indexOf(dtCh,pos2+1)!=-1 || isInteger(stripCharsInBag(dtStr, dtCh))==false){
+			alert("Please enter a valid date");
+			return false;
+		}
+	}
+	return true;
+}//added by deepak patel.
+
+//validates the date
+//argument: element/field containing date
+//return : boolean
+function validateThisDate(thisObj){
+	var validDatethisDate = isDate(thisObj.value);
+	if(validDatethisDate==false){
+
+		// thisObj.focus();
+	}
+	return validDatethisDate;
+}//added by deepak patel.
+
+//date validation functions end // by deepak patel.
+
+
+//validateDateFromTo : manual validation for from date-to date.
+function validateDateFromTo(firstId, secondId, idtoErase){
+	var frm = document.getElementsByName(firstId)[0];
+	var to = document.getElementsByName(secondId)[0];
+	if(frm.value!=""){
+		if(!validateThisDate(frm)){
+			document.getElementsByName(idtoErase)[0].value="";
+			return false;
+		}
+	}
+	if(to.value!=""){
+		if(!validateThisDate(to)){
+			document.getElementsByName(idtoErase)[0].value="";
+			return false;
+		}
+	}
+	if(frm.value!="" && to.value!=""){
+		if( dateCompareRnd(to.value, frm.value) < 0){
+			alert(frmToDtAlert);
+			document.getElementsByName(idtoErase)[0].value="";
+			return false;
+		}
+	}
+	return true;
+}//added by deepak patel.
+
+//dt1 and dt2 srtings in format: dd/mm/yyyy
+//returns 1 if dt1 is greater, -1 if dt2 is greater, 0 if equal.
+//by deepak patel.
+function dateCompareRnd(dt1, dt2){
+	var arr = dt1.split("/");
+	var dateObj1 = new Date(arr[2], parseInt(arr[1])-1, arr[0]);
+	arr = dt2.split("/");
+	var dateObj2 = new Date(arr[2], parseInt(arr[1])-1, arr[0]);
+	if(dateObj1.getTime()>=dateObj2.getTime()){
+		return 1;
+	}else if(dateObj1.getTime()<=dateObj2.getTime()){
+		return -1;
+	}else 
+		return 0;
+}
+
+function setTitleOnOptions(){
+	var obj=document.getElementsByTagName("OPTION");
+		for(var i=0;i<obj.length;i++){
+			obj[i].title=obj[i].text+"";
+		}
+}
+function setOnloadTitleOnOptions(){
+	window.onload = setTitleOnOptions;
+}
+
+function getRoundOffAmount(obj){
+	var roundedAmt= Math.round(obj.value);
+	obj.value= roundedAmt.toFixed(2);
+}
+
+function checkAmountNotZero(obj){
+	if(obj.value<=0){
+		alert("Amount should be greater than Zero");
+		obj.value="";
+		return false;
+	}
+}
+
+function checkForDate(obj)
+{
+	if(obj.value == "")
+	{
+		return false;
+	}	
+	var day;
+	var month;
+	var year;
+	if(obj.value.length < 8)
+	{
+		alert("Invalid Date");
+		obj.value = "";
+		obj.focus();
+		return;
+	}
+	else if(obj.value.length > 10)
+	{
+		alert("Invalid Date");
+		obj.value = "";
+		obj.focus();
+		return;
+	}
+	else if(obj.value.length == 8)
+	{
+		day = obj.value.substring(0,2);
+		month = obj.value.substring(2,4);
+		year = obj.value.substring(4,8);
+		obj.value = day+"/"+month+"/"+year;
+	}
+	
+	var lStrDate = obj.value.trim();
+	
+	day = lStrDate.split("/")[0];
+	month = lStrDate.split("/")[1];
+	year = lStrDate.split("/")[2];
+	
+	lStrDate = '"'+year+"-"+month+"-"+day+'"';
+	
+	var scrollDate = new Date();
+	var currDate = new Date();
+	
+	scrollDate.setMonth(parseInt(month)-1);
+	scrollDate.setDate(day);
+	scrollDate.setFullYear(year);
+	
+	if(scrollDate > currDate)
+	{
+		 alert(msgScrollDtNotFutDt);
+		 obj.value = "";
+	}
+}
+
+
+
+//added by Rajshree
+
+
+function handleRadioButton(obj){
+	showProgressbar();
+	
+	
+	var row = obj.closest("tr");
+	var chnlCode = row.querySelectorAll("td")[13].textContent;
+	var grossAmnt = Number(row.querySelectorAll("td")[6].textContent.replace(/,/g,"").trim());
+    var ddoCode=row.querySelectorAll("td")[2].textContent;
+	var parameters="&chnlCode="+chnlCode+"&ddoCode="+ddoCode;
+	var baseUrl = "ifms.htm?actionFlag=rnd-checkradiobutton";
+
+	new Ajax.Request(baseUrl,
+			{
+				method: 'post',
+				parameters: parameters,
+				onSuccess: function(data)
+				{ 
+				
+					
+					
+					var resValue = data.responseXML.documentElement.getElementsByTagName('XMLDOC1')[0].childNodes[0].innerHTML;
+					var resArr = resValue.split("~");
+					var amnt = resArr[6];
+					var amnt2 = Number(amnt);
+					var amntstatus = resArr[7];
+					var amntstatus2 = Number(amntstatus);
+					var hiddenField = document.getElementById('amountStatus');
+					
+					
+					if( amntstatus2 == "0"){
+						document.getElementById("UPforward2").style.display="";
+						document.getElementById("forward2").style.display="";
+						document.getElementById("approve2").style.display="none";
+						document.getElementById("UPapprove2").style.display="none";
+						document.getElementById("object2").style.display="none";
+						document.getElementById("UPobject2").style.display="none";
+						 hiddenField.value = 'forward';
+						
+					}
+					
+					else if (amntstatus2 == "1")
+						{
+						
+						if ( grossAmnt < amnt2){
+							document.getElementById("UPapprove2").style.display="";
+							document.getElementById("approve2").style.display="";
+							document.getElementById("object2").style.display="";
+							document.getElementById("UPobject2").style.display="";
+							document.getElementById("forward2").style.display="none";
+							document.getElementById("UPforward2").style.display="none";
+							 hiddenField.value = 'approve';
+							
+						}
+						
+						else if ( grossAmnt > amnt2 )
+							{
+							document.getElementById("UPforward2").style.display="";
+							document.getElementById("forward2").style.display="";
+							document.getElementById("approve2").style.display="none";
+							document.getElementById("UPapprove2").style.display="none";
+							document.getElementById("object2").style.display="none";
+							document.getElementById("UPobject2").style.display="none";
+							 hiddenField.value = 'forward';
+							}
+						}
+					else{
+						
+						document.getElementById("forward2").style.display="none";
+						document.getElementById("UPforward2").style.display="none";
+						document.getElementById("approve2").style.display="";
+						document.getElementById("UPapprove2").style.display="";
+						document.getElementById("object2").style.display="";
+						document.getElementById("UPobject2").style.display="";
+						 hiddenField.value = 'forward';
+					}
+					
+					hideProgressbar();
+				},   
+				onFailure:function()
+				{
+					alert('Unknow error');
+					
+					hideProgressbar();
+				}
+			});
+	
+		}
+//ended by Rajshree
+
+
+var defaultOptionsHTML = "";
+
+document.addEventListener("DOMContentLoaded", function () {
+    const s2 = document.getElementById("ddoCode");
+
+    // Save default options on load
+    defaultOptionsHTML = s2.innerHTML;
+    
+    
+
+    console.log("Default options cached!");
+});
+
+
+function restoreDefaults() {
+    var s2 = document.getElementById("ddoCode");
+    s2.innerHTML = defaultOptionsHTML;  // restore
+    document.getElementById('ddoCode').selectedIndex=0;
+
+}
+
+
+
+
+
+function getDDOAsPerSLS(){
+	
+	if(document.getElementById('SLS').value!=""){
+		document.getElementById('ddoCode').selectedIndex=-1;
+	
+	}
+
+	
+/*	if(document.getElementById('SLS').selectedIndex==0){
+		restoreDefaults();
+		return;
+	}*/
+	
+	var SLSCodeValue=document.getElementById('SLS').value.split("-");
+	var sCode=SLSCodeValue[0];
+	xmlHttp = GetXmlHttpObject();
+	if (xmlHttp == null) {
+		alert("Your browser does not support AJAX!");
+		return;
+	}
+
+	
+	showProgressbar();
+	var uri = 'ifms.htm?actionFlag=getDDOCodeAsPerSLSCode&sCode='+sCode;
+	//alert('uri : ' + uri);
+	xmlHttp.onreadystatechange = callBackGetDDOAsPerSLS;
+	xmlHttp.open("POST", uri, true);
+	xmlHttp.setRequestHeader("Content-type",
+			"application/x-www-form-urlencoded");
+	xmlHttp.send(uri);
+}
+
+
+function callBackGetDDOAsPerSLS() {
+	if (xmlHttp.readyState == complete_state) {
+
+		if (xmlHttp.responseXML == null) {
+			alert("Please try again after sometime..!!", "", "error");
+		} else {
+			XMLDoc = xmlHttp.responseXML.documentElement;
+			if (XMLDoc != null) {
+				var XmlHiddenValues = XMLDoc.getElementsByTagName('XMLDOC');
+				
+				document.getElementById('ddoCode').innerHTML = "";
+				document.pendingBillMovementForm.ddoCode.options[0] = new Option(
+						'-- Select --', '-1');
+				hideProgressbar();
+				for (var i = 0; i < XmlHiddenValues[0].childNodes.length; i++) {
+					var val=XmlHiddenValues[0].childNodes[i].innerHTML.split("-");
+					
+					var selectValue=val[0];
+					var selectText=val[1];
+					
+					document.pendingBillMovementForm.ddoCode.options[i + 1] = new Option(
+							selectText,selectValue);
+
+				}
+			} else {
+				alert("No Record Exists");
+			}
+		}
+	}
+}
+
+

@@ -1,0 +1,345 @@
+function searchToApprovalBillTreasuryWise()
+{
+	if(checkForCSS(document.frmTOApprovedBillsWLTreasuryWise)){
+		
+		var trsryCode=document.getElementById("cmbTreasuryCodeName").value;
+	
+		var frmDate=document.getElementById("txtFrmBillDate").value;
+			var toDate=document.getElementById("txtToBillDate").value;
+	
+		var	txtMajorHead = document.getElementById("txtMajorHead").value;
+		var txtSerialNo = 	document.getElementById("txtSerialNo").value;
+			
+		if(trsryCode=="" || trsryCode =="-1")
+				{ alert("Please Select Treasury");
+				return false;
+	
+				}
+				if (frmDate=="" || toDate== "")
+					{
+					alert("Please Select From And To Date");
+					return false;
+					}
+				
+				
+				/*if(txtMajorHead=="" )
+				{ alert("Please Enter MajorHead");
+				return false;
+	
+				}*/
+				
+				if (txtMajorHead =="" && txtSerialNo != "")
+					
+					{
+					
+					alert("Please Enter Major head");
+					return false;
+					
+					}
+				
+				
+				/*(txtSerialNo != "" && txtMajorHead == null)*/
+		
+	document.frmTOApprovedBillsWLTreasuryWise.action="ifms.htm?actionFlag=rnd-toApprovedBillsTreasuryWise";
+	document.frmTOApprovedBillsWLTreasuryWise.submit();
+	}
+	else{
+		return false;
+	}
+}
+function searchToApprovalBill()
+{
+	if(checkForCSS(document.frmTOApprovedBillsWL)){
+	document.frmTOApprovedBillsWL.action="ifms.htm?actionFlag=rnd-toApprovedBills";
+	document.frmTOApprovedBillsWL.submit();
+	}
+	else{
+		return false;
+	}
+}
+function showBillDtlByCtrlNo(jobSeqId)
+{
+	var cmbTreasuryCode=document.getElementById("cmbTreasuryCodeName").value.split("~");
+	var cmbTreasuryCodeName=cmbTreasuryCode[0];
+	var windowStyle="resizable=yes,toolbar=yes,status=no,menubar=no,location=no,scrollbars=yes,top=0,left=0,dialogHeight:"+screen.availHeight+"; dialogWidth:"+screen.availWidth;
+	var url = "ifms.htm?actionFlag=rnd-populateBillDtlsWF&wfFlagRnd=workFlow&ActionOpen=toApprove&billNo="+jobSeqId+"&cmbTreasuryCodeName="+cmbTreasuryCodeName;
+	window.open(url,'DDO_Approved_Bill',windowStyle);
+}
+
+
+function closeTOApprovedFrmTreasury() 
+{
+	if(confirm(msgCloseForm))
+	{
+		if(checkForCSS(document.frmTOApprovedBillsWLTreasuryWise)){
+			showProgressbar("Please Wait...");
+			document.frmTOApprovedBillsWLTreasuryWise.action = "./ifms.htm?actionFlag=getMenuOnApplicationPage&moduleCode=1000147";
+			document.frmTOApprovedBillsWLTreasuryWise.submit();
+		}
+	}	
+	return false;	
+}
+function closeTOApprovedFrm() 
+{
+	if(confirm(msgCloseForm))
+	{
+		if(checkForCSS(document.frmTOApprovedBillsWL)){
+			showProgressbar("Please Wait...");
+			document.frmTOApprovedBillsWL.action = "./ifms.htm?actionFlag=getMenuOnApplicationPage&moduleCode=1000147";
+			document.frmTOApprovedBillsWL.submit();
+		}
+	}	
+	return false;	
+}
+function goForChkPreparation() 
+{
+	//Check for the Bills Selected
+	var status = false;
+	var billsSelected = document.getElementsByName("chkBillsSelected");
+	if(billsSelected.length >= 1)
+	{
+		for(var x = 0 ; x < billsSelected.length ; x++)
+		{	
+			if(billsSelected[x].checked == true)
+			{
+				status = true;
+			}
+		}
+		if(status == false)
+		{
+			alert(msgSelApprovBill);
+		}
+		if(status==true)
+		{
+			if(confirm(msgContinueWriteChq))
+			{
+				if(checkForCSS(document.frmTOApprovedBillsWL))
+				{
+					showProgressbar();
+					//document.frmTOApprovedBillsWL.action="./ifms.htm?actionFlag=rnd-prepareCheque";					
+					
+					var url = "ifms.htm?actionFlag=rnd-getNextPhysicalChqNo";
+					var parameters = "";
+					
+					for(var x = 0 ; x < billsSelected.length ; x++)
+					{	
+						if(billsSelected[x].checked == true)
+						{
+							if(parameters == "")
+							{
+								parameters += "billNos="+billsSelected[x].value;
+							}
+							else
+							{
+								parameters += "&billNos="+billsSelected[x].value;
+							}							
+						}
+					}
+					//alert(parameters);
+					new Ajax.Request(
+						url,
+						{
+							method : 'post',
+							parameters : parameters,
+							asynchronous : false,
+							onSuccess : function(data){
+								hideProgressbar();
+
+								var response = data.responseText.split("~");
+
+								if (response[0] == "-1")
+								{		
+									showProgressbar();
+									document.frmTOApprovedBillsWL.action="./ifms.htm?actionFlag=rnd-chequeGenerate";
+									document.frmTOApprovedBillsWL.submit();
+								}
+								else if(response[0] == "0")
+								{
+									alert("Physical Cheque is not available");
+									return false;
+								}
+								else if(response[0] != "")
+								{
+									var isFlag = confirm("Next Available Physical Cheque to Print is "+response[0]);
+									
+									if(isFlag == true)
+									{
+										showProgressbar();
+										document.frmTOApprovedBillsWL.action="./ifms.htm?actionFlag=rnd-chequeGenerate";
+										document.frmTOApprovedBillsWL.submit();
+									}
+								}
+								else
+								{
+									alert('Please Try Again..');
+									return;
+								}
+							},
+							onFailure : function() {
+								hideProgressbar();
+								alert('Please Try Again..');
+								return;
+							}
+						});
+				}
+			}
+		}
+	}
+}
+
+//Added by Ajit for Bill Reject after approved
+function goForChkRejectBills() 
+{
+	//Check for the Bills Selected
+	var status = false;
+	var billsSelected = document.getElementsByName("chkBillsSelected");
+	if(billsSelected.length >= 1)
+	{
+		for(var x = 0 ; x < billsSelected.length ; x++)
+		{	
+			if(billsSelected[x].checked == true)
+			{
+				status = true;
+			}
+		}
+		if(status == false)
+		{
+			alert(msgSelApprovBill);
+		}
+		if(status==true)
+		{
+			if(confirm(msgRejectBill))
+			{
+				if(checkForCSS(document.frmTOApprovedBillsWL)){
+					showProgressbar("Please Wait...");
+					document.frmTOApprovedBillsWL.action="./ifms.htm?actionFlag=rnd-rejectApprovedBills";
+					document.frmTOApprovedBillsWL.submit();
+				}
+			}
+		}
+	}
+}
+
+function checkUncheckAllBill(obj)
+{
+	var chkBoxAll=document.getElementsByName("chkBillsSelected");
+	for(var i=0;i<chkBoxAll.length;i++)
+	{
+		chkBoxAll[i].checked=obj.checked;
+	}
+	//setChequeNo();
+}
+
+function searchVoucher() {
+	if (checkForCSS(document.frmVoucherCancellation)) {
+		/* Commented by Maulik (to hide all things except Bill No.)
+		if (document.forms["frmVoucherCancellation"]["txtFrmDate"].value != "" && document.forms["frmVoucherCancellation"]["txtToDate"].value != "") {
+			if (!compareDates(document.forms["frmVoucherCancellation"]["txtToDate"].value, "dd/MM/yyyy", document.forms["frmVoucherCancellation"]["txtFrmDate"].value, "dd/MM/yyyy")) {
+				alert(msgGTDt);
+				document.getElementById('txtToDate').focus();
+				return false;
+			}
+		} */
+		document.getElementById('billNo').value = document.getElementById('billNo').value.trim();
+		if (document.getElementById('billNo').value == "") {
+			document.getElementById('billNo').focus();
+			alert("Bill Number is required !");
+			return false;
+		} else if (!document.getElementById('billNo').value.match(/^[0-9]+$/)) {
+			document.getElementById('billNo').focus();
+			alert("Bill Number is in invalid format !");
+			return false;
+		} else {
+			document.frmVoucherCancellation.action = "./ifms.htm?actionFlag=rnd-loadVoucherCancellation&search=1";
+			document.frmVoucherCancellation.submit();
+		}
+	} else {
+		return false;
+	}
+}
+
+function cancelVoucher(){
+	var radioUpdate = document.getElementsByName("radioVoucherId");
+	var len = radioUpdate.length;
+	var chk = -1;
+	var voucher = null;
+	var frmBtnArr = new Array('btnVoucherCancel');
+	var remark = document.getElementById("remarks");
+	var remark1 = remark.value.trim();
+	
+	var attachment = document.getElementById("hidFileName");
+	var attachment1 = attachment.value;
+	if(attachment1 =="" ){
+		alert("upload attachment!!");
+		return false;
+	}
+	var billno = document.getElementById('billNo').value.trim();
+		if(remark1  == ""){
+		alert("Please enter Remark");
+		return false;
+	}
+	var word_count = remark1.length; 
+	
+	if(word_count <50 || word_count > 150){
+		alert("Remark must be more than 50 words and less than 150 words");
+		return false;
+	}
+	if(radioUpdate!=null)
+	{
+		if(len == undefined)
+		{
+			voucher = radioUpdate.value;
+		}
+		for(var i = 0 ; i < len ; i++ )
+		{
+			if(radioUpdate[i].checked)
+			{
+				voucher = radioUpdate[i].value;
+				chk = i;
+			}
+		}
+		if(chk == -1)
+		{
+			alert(msgSelectVoucher);
+			return false;
+		}
+		else
+		{
+			// Added by Maulik : to check Voucher Cancellation is allowed or not for bill : Start
+			if (document.getElementById("isVCAllowed").value == "false") {
+				alert("Voucher Cancellation is not allowed !");
+				return false;
+			}
+			// Added by Maulik : End
+			if(confirm(msgSure))
+			{
+				if(checkForCSS(document.frmVoucherCancellation)){
+					disableBtnControls(frmBtnArr);
+					showProgressbar();
+					document.frmVoucherCancellation.action="./ifms.htm?actionFlag=rnd-cancelVoucher&voucherNo="+voucher+'&remark1='+remark1+'&billno='+billno;
+					document.frmVoucherCancellation.submit();
+				}
+			}
+		}
+	}
+}
+function closeVoucherCancelFrm() 
+{
+	if(confirm(msgCloseForm))
+	{
+		if(checkForCSS(document.frmVoucherCancellation)){
+			showProgressbar("Please Wait...");
+			document.frmVoucherCancellation.action = "./ifms.htm?actionFlag=getMenuOnApplicationPage&moduleCode=1000147";
+			document.frmVoucherCancellation.submit();
+		}
+	}	
+	return false;	
+}
+
+
+function showPartyDetailsBybillNo(billNo)
+{
+	var url = "ifms.htm?actionFlag=rnd-showPartyDetailsBybillNo&billNo="+billNo;
+	window.open(url,'Party_Details','width=840,height=630,toolbar=yes,minimize=yes,status=yes,memubar=yes,location=no,scrollbars=yes,top=50,left=200');
+}
+

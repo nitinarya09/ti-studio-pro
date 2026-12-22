@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TI Studio Pro — User Management & Administration</title>
+    <link rel="icon" type="image/x-icon" href="/static/Icon.ico">
+    <style>
+        :root {
+            --bg-primary: #09090b;
+            --bg-card: #18181b;
+            --bg-elevated: #27272a;
+            --border-color: #3f3f46;
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --accent-glow: rgba(37, 99, 235, 0.25);
+            --danger: #ef4444;
+            --danger-bg: rgba(239, 68, 68, 0.15);
+            --success: #10b981;
+            --success-bg: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b;
+            --warning-bg: rgba(245, 158, 11, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 16px 24px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+        }
+
+        .brand-container {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+        }
+
+        .brand-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .brand-sub {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+        }
+
+        .btn-outline {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            border-color: var(--border-color);
+        }
+
+        .btn-outline:hover {
+            background: #3f3f46;
+        }
+
+        .btn-danger {
+            background: var(--danger-bg);
+            color: #fca5a5;
+            border-color: var(--danger);
+        }
+
+        .btn-danger:hover {
+            background: var(--danger);
+            color: #ffffff;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 18px 20px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 26px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .main-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .card-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 16px;
+            background: var(--bg-elevated);
+            color: var(--text-secondary);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-primary);
+            vertical-align: middle;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-admin {
+            background: rgba(147, 51, 234, 0.2);
+            color: #c084fc;
+            border: 1px solid rgba(147, 51, 234, 0.4);
+        }
+
+        .badge-auditor {
+            background: rgba(37, 99, 235, 0.2);
+            color: #60a5fa;
+            border: 1px solid rgba(37, 99, 235, 0.4);
+        }
+
+        .badge-active {
+            background: var(--success-bg);
+            color: #34d399;
+            border: 1px solid var(--success);
+        }
+
+        .badge-inactive {
+            background: var(--danger-bg);
+            color: #f87171;
+            border: 1px solid var(--danger);
+        }
+
+        .badge-online {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge-offline {
+            background: rgba(113, 113, 122, 0.15);
+            color: #a1a1aa;
+            border: 1px solid rgba(113, 113, 122, 0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge-idle {
+            background: rgba(245, 158, 11, 0.15);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 6px #10b981;
+            animation: pulseAnim 1.6s infinite;
+        }
+
+        .pulse-dot-idle {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #f59e0b;
+        }
+
+        .pulse-dot-off {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #71717a;
+        }
+
+        @keyframes pulseAnim {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 10px #34d399; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            transition: all 0.15s;
+        }
+
+        .action-btn:hover {
+            background: #3f3f46;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 480px;
+            padding: 28px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            animation: modalPop 0.2s ease-out;
+        }
+
+        @keyframes modalPop {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        input[type="text"],
+        input[type="password"],
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .storage-pill-btn {
+            background: rgba(192, 132, 252, 0.12);
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            color: #c084fc;
+            font-family: monospace;
+            font-size: 12px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .storage-pill-btn:hover {
+            background: rgba(192, 132, 252, 0.25);
+            border-color: #c084fc;
+            color: #f3e8ff;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(192, 132, 252, 0.25);
+        }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <div class="brand-container">
+            <img src="/static/Icon.png" alt="Logo" class="brand-logo" onerror="this.src='/static/cag%20logo_1.png'">
+            <div>
+                <div class="brand-title">TI Studio Pro — Administrator Console</div>
+                <div class="brand-sub">Manage Auditor Accounts & Access Credentials</div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <span id="adminProfileBadge" style="font-size: 13px; color: var(--text-secondary);">👤 Admin</span>
+            <button class="btn btn-outline" onclick="openAdminSelfChangePasswordModal()">🔑 Password</button>
+            <a href="/" class="btn btn-outline">← Back to Audit Suite</a>
+            <button class="btn btn-outline" onclick="handleLogout()">Sign Out</button>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Total Accounts</div>
+            <div class="stat-value" id="statTotalUsers">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Active Auditors</div>
+            <div class="stat-value" id="statActiveUsers" style="color: #34d399;">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">System Admins</div>
+            <div class="stat-value" id="statAdminUsers" style="color: #c084fc;">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">🟢 Online Right Now</div>
+            <div class="stat-value" id="statOnlineUsers" style="color: #34d399; display: flex; align-items: center; gap: 8px;">
+                <span class="pulse-dot"></span> <span id="statOnlineCount">0</span>
+            </div>
+            <div id="statLiveSessions" style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">0 active login tokens</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Host CPU Utilization</div>
+            <div class="stat-value" id="statCpuUsage" style="color: #38bdf8;">--%</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Host RAM Usage</div>
+            <div class="stat-value" id="statRamUsage" style="color: #a78bfa; font-size: 20px;">-- GB</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Host Disk Free Space</div>
+            <div class="stat-value" id="statDiskFree" style="color: #4ade80; font-size: 20px;">-- GB</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Audit Concurrency</div>
+            <div class="stat-value" id="statConcurrency" style="color: #fbbf24; font-size: 18px;">Idle</div>
+        </div>
+    </div>
+
+    <!-- Real-Time Connected Sessions Dashboard Card -->
+    <div class="main-card" style="margin-bottom: 24px;">
+        <div class="card-title-row">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="card-title" style="margin: 0;">⚡ Real-Time Active Sessions</div>
+                <span class="badge badge-online"><span class="pulse-dot"></span> Live Tracking</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-outline" style="font-size: 12px; padding: 6px 12px;" onclick="cleanupStaleSessions()" title="Remove duplicate historical sessions">🧹 Clear Stale Sessions</button>
+                <button class="btn btn-outline" style="font-size: 12px; padding: 6px 12px;" onclick="loadActiveSessions()">⟳ Refresh Sessions</button>
+            </div>
+        </div>
+
+        <div id="sessionAlert" class="alert-toast"></div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Auditor</th>
+                    <th>Role</th>
+                    <th>Live Presence</th>
+                    <th>Client IP</th>
+                    <th>Device &amp; Browser</th>
+                    <th>Login Time</th>
+                    <th>Last Active</th>
+                    <th style="text-align: right;">Action</th>
+                </tr>
+            </thead>
+            <tbody id="sessionTableBody">
+                <tr>
+                    <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 24px;">Scanning active sessions...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="main-card">
+        <div class="card-title-row">
+            <div class="card-title">Auditor Credentials Directory</div>
+            <button class="btn btn-primary" onclick="openCreateUserModal()">➕ Add New User</button>
+        </div>
+
+        <div id="tableAlert" class="alert-toast"></div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Display Name</th>
+                    <th>Role</th>
+                    <th>Live Presence</th>
+                    <th>Status</th>
+                    <th>Workspace Storage</th>
+                    <th>Created On</th>
+                    <th>Last Login</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="userTableBody">
+                <tr>
+                    <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 30px;">Loading users...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Create User Modal -->
+    <div id="createUserModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Create New Auditor Account</div>
+                <button style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;" onclick="closeModal('createUserModal')">✕</button>
+            </div>
+            <form onsubmit="handleCreateUser(event)">
+                <div class="form-group">
+                    <label for="newUsername">Username (Login ID / Email / Official ID)</label>
+                    <input type="text" id="newUsername" required placeholder="e.g. nitina.mp1.ae or nitinarya09@gmail.com" pattern="[a-zA-Z0-9._%+\-@]{3,64}" title="3-64 characters: letters, digits, dots (.), hyphens (-), underscores (_), or @">
+                </div>
+                <div class="form-group">
+                    <label for="newDisplayName">Full Name / Display Name</label>
+                    <input type="text" id="newDisplayName" required placeholder="e.g. Rajesh Kumar (Senior Auditor)">
+                </div>
+                <div class="form-group">
+                    <label for="newPassword">Initial Password</label>
+                    <input type="password" id="newPassword" required placeholder="Minimum 6 characters" minlength="6">
+                </div>
+                <div class="form-group">
+                    <label for="newRole">System Role</label>
+                    <select id="newRole">
+                        <option value="auditor" selected>Auditor (Full Audit & Analytics Workspace)</option>
+                        <option value="admin">Administrator (Audit + User Management)</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('createUserModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reset Password Modal -->
+    <div id="resetPwdModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Reset User Password</div>
+                <button style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;" onclick="closeModal('resetPwdModal')">✕</button>
+            </div>
+            <form onsubmit="handleResetPassword(event)">
+                <input type="hidden" id="resetTargetUsername">
+                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+                    Setting new password for account: <strong id="resetTargetLabel" style="color: #ffffff;"></strong>
+                </p>
+                <div class="form-group">
+                    <label for="resetNewPassword">New Password</label>
+                    <input type="password" id="resetNewPassword" required minlength="6" placeholder="Enter new password">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('resetPwdModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save New Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Self Password Change Modal -->
+    <div class="modal-overlay" id="selfChangePwdModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">Change My Password</div>
+                <button style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;" onclick="closeModal('selfChangePwdModal')">✕</button>
+            </div>
+            <div id="selfChangePwdAlert" class="alert-toast"></div>
+            <form onsubmit="handleAdminSelfChangePassword(event)">
+                <div class="form-group">
+                    <label for="selfCurrentPassword">Current Password</label>
+                    <input type="password" id="selfCurrentPassword" required placeholder="Enter current password">
+                </div>
+                <div class="form-group">
+                    <label for="selfNewPassword">New Password</label>
+                    <input type="password" id="selfNewPassword" required minlength="6" placeholder="At least 6 characters">
+                </div>
+                <div class="form-group">
+                    <label for="selfConfirmPassword">Confirm New Password</label>
+                    <input type="password" id="selfConfirmPassword" required minlength="6" placeholder="Re-enter new password">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('selfChangePwdModal')">Cancel</button>
+                    <button type="submit" id="selfChangeSubmitBtn" class="btn btn-primary">Update Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Workspace Storage & Purge Modal -->
+    <div id="adminWorkspaceStorageModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 540px;">
+            <div class="modal-header">
+                <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+                    <span>🧹 Manage Auditor Workspace Storage</span>
+                </div>
+                <button style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;" onclick="closeModal('adminWorkspaceStorageModal')">✕</button>
+            </div>
+            
+            <input type="hidden" id="admStorageTargetUsername">
+            
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px;">
+                <div style="font-size: 14px; font-weight: 600; color: #ffffff;" id="admStorageUserTitle">Auditor</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;" id="admStorageUserSub">Private workspace breakdown</div>
+            </div>
+
+            <!-- Storage Cards Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px;">
+                <div style="background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;">
+                    <div style="font-size: 11px; color: #a1a1aa;">🗄️ Active Databases</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #fbbf24; margin-top: 4px;" id="admStorageDbSize">0 MB</div>
+                    <div style="font-size: 10px; color: #71717a; margin-top: 2px;">payments.db tables</div>
+                </div>
+                <div style="background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;">
+                    <div style="font-size: 11px; color: #a1a1aa;">📂 Uploaded Raw Files</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #60a5fa; margin-top: 4px;" id="admStorageUploadSize">0 MB</div>
+                    <div style="font-size: 10px; color: #71717a; margin-top: 2px;" id="admStorageUploadCount">0 files</div>
+                </div>
+                <div style="background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;">
+                    <div style="font-size: 11px; color: #a1a1aa;">📊 Exported Dossiers</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #34d399; margin-top: 4px;" id="admStorageExportSize">0 MB</div>
+                    <div style="font-size: 10px; color: #71717a; margin-top: 2px;" id="admStorageExportCount">0 reports</div>
+                </div>
+                <div style="background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;">
+                    <div style="font-size: 11px; color: #a1a1aa;">💾 Total Workspace</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #c084fc; margin-top: 4px;" id="admStorageTotalSize">0 MB</div>
+                    <div style="font-size: 10px; color: #71717a; margin-top: 2px;" id="admStorageHostFree">Host free: --</div>
+                </div>
+            </div>
+
+            <div style="font-size: 12px; font-weight: 600; color: #e4e4e7; margin-bottom: 8px;">Select Purge Operation:</div>
+
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px;">
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.4);">
+                    <input type="radio" name="admPurgeTarget" value="databases" checked style="cursor: pointer; margin-top: 3px; accent-color: #f59e0b;">
+                    <div>
+                        <div style="font-size: 13px; font-weight: 600; color: #fbbf24;">Purge Treasury Databases Only (Recommended)</div>
+                        <div style="font-size: 11px; color: #a1a1aa;">Deletes merged SQLite databases (payments.db) to reclaim gigabytes of disk storage while keeping raw files and saved reports intact.</div>
+                    </div>
+                </label>
+
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;">
+                    <input type="radio" name="admPurgeTarget" value="uploads" style="cursor: pointer; margin-top: 3px; accent-color: #2563eb;">
+                    <div>
+                        <div style="font-size: 13px; font-weight: 600; color: #fafafa;">Purge Raw Uploaded Files Only</div>
+                        <div style="font-size: 11px; color: #a1a1aa;">Deletes raw staging Excel and CSV files from uploads folder.</div>
+                    </div>
+                </label>
+
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;">
+                    <input type="radio" name="admPurgeTarget" value="exports" style="cursor: pointer; margin-top: 3px; accent-color: #2563eb;">
+                    <div>
+                        <div style="font-size: 13px; font-weight: 600; color: #fafafa;">Purge Exported Audit Reports Only</div>
+                        <div style="font-size: 11px; color: #a1a1aa;">Deletes generated Excel/CSV reports and exported audit packages.</div>
+                    </div>
+                </label>
+
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; background: #27272a; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.4);">
+                    <input type="radio" name="admPurgeTarget" value="complete_wipe" style="cursor: pointer; margin-top: 3px; accent-color: #ef4444;">
+                    <div>
+                        <div style="font-size: 13px; font-weight: 600; color: #ef4444;">Complete Workspace Reset (Wipe All Data to 0 KB)</div>
+                        <div style="font-size: 11px; color: #a1a1aa;">Purges all uploads, databases, exports, and temp files. User account, password, and access credentials remain completely safe and active.</div>
+                    </div>
+                </label>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('adminWorkspaceStorageModal')">Cancel</button>
+                <button type="button" id="admExecutePurgeBtn" class="btn btn-primary" style="background: linear-gradient(135deg, #ef4444, #dc2626);" onclick="executeAdminWorkspacePurge()">Execute Purge 🧹</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var currentUser = null;
+
+        async function initAdmin() {
+            try {
+                var res = await fetch('/api/auth/me');
+                if (!res.ok) {
+                    window.location.href = '/login';
+                    return;
+                }
+                var data = await res.json();
+                currentUser = data.user;
+                if (!currentUser || currentUser.role !== 'admin') {
+                    alert('Access restricted to System Administrators.');
+                    window.location.href = '/';
+                    return;
+                }
+                document.getElementById('adminProfileBadge').textContent = '👤 ' + (currentUser.display_name || currentUser.username) + ' (Admin)';
+                
+                // Initial load
+                await Promise.all([loadUsers(), loadActiveSessions(), loadSystemMetrics()]);
+
+                // Continuous real-time presence polling
+                setInterval(function () {
+                    loadSystemMetrics();
+                    loadActiveSessions();
+                    loadUsers(true);
+                }, 3500);
+            } catch (err) {
+                window.location.href = '/login';
+            }
+        }
+
+        async function loadSystemMetrics() {
+            try {
+                var res = await fetch('/api/admin/system_metrics');
+                if (!res.ok) return;
+                var m = await res.json();
+                if (m.success || m.status === 'success') {
+                    if (document.getElementById('statCpuUsage')) {
+                        document.getElementById('statCpuUsage').textContent = (m.cpu_percent !== undefined ? m.cpu_percent + '%' : '--%');
+                    }
+                    if (document.getElementById('statRamUsage')) {
+                        document.getElementById('statRamUsage').textContent = (m.ram_used_gb !== undefined ? m.ram_used_gb + ' / ' + m.ram_total_gb + ' GB' : '-- GB');
+                    }
+                    if (document.getElementById('statDiskFree')) {
+                        document.getElementById('statDiskFree').textContent = (m.disk_free_gb !== undefined ? m.disk_free_gb + ' GB (' + m.disk_drive + ')' : '-- GB');
+                    }
+                    if (document.getElementById('statOnlineCount')) {
+                        document.getElementById('statOnlineCount').textContent = m.online_users !== undefined ? m.online_users : 0;
+                    }
+                    if (document.getElementById('statLiveSessions')) {
+                        var cnt = m.active_sessions !== undefined ? m.active_sessions : 0;
+                        document.getElementById('statLiveSessions').textContent = cnt + ' active login token' + (cnt === 1 ? '' : 's');
+                    }
+                    if (document.getElementById('statConcurrency') && m.concurrency) {
+                        var c = m.concurrency;
+                        var txt = c.active_heavy_jobs > 0 ? (c.active_heavy_jobs + ' / ' + c.max_concurrency + ' active') : 'Idle (0/' + c.max_concurrency + ')';
+                        if (c.waiting_jobs > 0) txt += ' (' + c.waiting_jobs + ' queued)';
+                        document.getElementById('statConcurrency').textContent = txt;
+                    }
+                }
+            } catch (e) {
+                console.warn('System metrics refresh error:', e);
+            }
+        }
+
+        async function loadActiveSessions() {
+            try {
+                var res = await fetch('/api/admin/active_sessions');
+                if (!res.ok) return;
+                var sessions = await res.json();
+                renderActiveSessions(sessions);
+            } catch (err) {
+                console.warn('Active sessions refresh error:', err);
+            }
+        }
+
+        function renderActiveSessions(sessions) {
+            var tbody = document.getElementById('sessionTableBody');
+            if (!tbody) return;
+
+            if (!sessions || sessions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 24px;">No active sessions currently.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = '';
+            sessions.forEach(function (s) {
+                var tr = document.createElement('tr');
+
+                var roleBadge = s.role === 'admin'
+                    ? '<span class="badge badge-admin">Administrator</span>'
+                    : '<span class="badge badge-auditor">Auditor</span>';
+
+                var presenceBadge = s.is_websocket_active
+                    ? '<span class="badge badge-online"><span class="pulse-dot"></span> Online (' + (s.active_tabs || 1) + ' tab' + ((s.active_tabs || 1) > 1 ? 's' : '') + ')</span>'
+                    : '<span class="badge badge-idle"><span class="pulse-dot-idle"></span> Idle (' + escapeHtml(s.last_seen_str) + ')</span>';
+
+                var isSelf = currentUser && currentUser.username === s.username;
+                var kickBtn = '<button class="action-btn" style="color: #f87171; border-color: rgba(239, 68, 68, 0.4);" onclick="terminateSession(\'' + s.token + '\', \'' + s.username + '\')">⚠️ Kick Session</button>';
+
+                tr.innerHTML = 
+                    '<td><strong>' + escapeHtml(s.display_name || s.username) + '</strong> <span style="font-size:11px; color:var(--text-muted);">(' + (s.username.indexOf('@') >= 0 ? '' : '@') + escapeHtml(s.username) + ')</span>' + (isSelf ? ' <span style="font-size:10px; color:#38bdf8; font-weight:700;">(YOU)</span>' : '') + '</td>' +
+                    '<td>' + roleBadge + '</td>' +
+                    '<td>' + presenceBadge + '</td>' +
+                    '<td><code style="background:rgba(255,255,255,0.06); padding:2px 6px; border-radius:4px; font-size:11px;">' + escapeHtml(s.ip_address || '127.0.0.1') + '</code></td>' +
+                    '<td><span style="font-size:12px; color:var(--text-secondary);">' + escapeHtml(s.device_preview || 'Browser') + '</span></td>' +
+                    '<td><span style="font-size:12px; color:var(--text-muted);">' + escapeHtml(s.created_at_fmt || '—') + '</span></td>' +
+                    '<td><span style="color:#60a5fa; font-weight:600; font-size:12px;">' + escapeHtml(s.last_seen_str || 'Just now') + '</span></td>' +
+                    '<td style="text-align: right;">' + kickBtn + '</td>';
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function terminateSession(token, username) {
+            if (!confirm('Force logout and terminate this active session for ' + username + '?')) return;
+            try {
+                var res = await fetch('/api/admin/sessions/terminate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: token, username: username })
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    showSessionAlert('Session terminated for ' + username + '.', false);
+                    loadActiveSessions();
+                    loadUsers(true);
+                    loadSystemMetrics();
+                } else {
+                    alert(data.error || 'Failed to terminate session.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        async function disconnectUser(username) {
+            if (!confirm('Disconnect and close all active browser windows for ' + username + '?')) return;
+            try {
+                var res = await fetch('/api/admin/sessions/terminate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username })
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    showTableAlert('All active sessions and tabs for ' + username + ' closed.', false);
+                    loadActiveSessions();
+                    loadUsers(true);
+                    loadSystemMetrics();
+                } else {
+                    alert(data.error || 'Failed to disconnect user.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        async function cleanupStaleSessions() {
+            if (!confirm('Remove duplicate and stale historical sessions, keeping only the latest active session per user?')) return;
+            try {
+                var res = await fetch('/api/admin/sessions/cleanup_stale', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    showSessionAlert('Stale sessions cleaned up successfully.', false);
+                    loadActiveSessions();
+                    loadUsers(true);
+                    loadSystemMetrics();
+                } else {
+                    alert(data.error || 'Failed to cleanup sessions.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        function showSessionAlert(msg, isError) {
+            var alertEl = document.getElementById('sessionAlert');
+            if (!alertEl) return;
+            alertEl.style.display = 'block';
+            alertEl.style.background = isError ? 'var(--danger-bg)' : 'var(--success-bg)';
+            alertEl.style.border = '1px solid ' + (isError ? 'var(--danger)' : 'var(--success)');
+            alertEl.style.color = isError ? '#fca5a5' : '#34d399';
+            alertEl.textContent = msg;
+            setTimeout(function() {
+                alertEl.style.display = 'none';
+            }, 4000);
+        }
+
+        async function loadUsers(silent) {
+            try {
+                var res = await fetch('/api/admin/users');
+                var users = await res.json();
+                renderUsers(users);
+            } catch (err) {
+                if (!silent) showTableAlert('Error fetching user accounts: ' + err.message, true);
+            }
+        }
+
+        function renderUsers(users) {
+            var tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '';
+
+            var total = users.length;
+            var active = users.filter(function(u){ return u.is_active; }).length;
+            var admins = users.filter(function(u){ return u.role === 'admin'; }).length;
+
+            document.getElementById('statTotalUsers').textContent = total;
+            document.getElementById('statActiveUsers').textContent = active;
+            document.getElementById('statAdminUsers').textContent = admins;
+
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 30px;">No users found.</td></tr>';
+                return;
+            }
+
+            users.forEach(function(u) {
+                var tr = document.createElement('tr');
+
+                var roleBadge = u.role === 'admin' 
+                    ? '<span class="badge badge-admin">Administrator</span>' 
+                    : '<span class="badge badge-auditor">Auditor</span>';
+
+                var presenceBadge = u.is_online 
+                    ? '<span class="badge badge-online"><span class="pulse-dot"></span> Online (' + (u.active_connections || 1) + ' tab' + ((u.active_connections || 1) > 1 ? 's' : '') + ')</span>'
+                    : '<span class="badge badge-offline"><span class="pulse-dot-off"></span> Offline</span>';
+
+                var statusBadge = u.is_active 
+                    ? '<span class="badge badge-active">Active</span>' 
+                    : '<span class="badge badge-inactive">Disabled</span>';
+
+                var toggleBtnText = u.is_active ? 'Disable' : 'Enable';
+
+                var isSelf = currentUser && currentUser.username === u.username;
+                var deleteBtn = isSelf 
+                    ? '' 
+                    : '<button class="action-btn" style="color: #ef4444;" onclick="deleteUser(\'' + u.username + '\')">Delete</button>';
+
+                var toggleBtn = isSelf 
+                    ? '' 
+                    : '<button class="action-btn" onclick="toggleUserStatus(\'' + u.username + '\', ' + (!u.is_active) + ')">' + toggleBtnText + '</button>';
+
+                var kickBtn = (u.is_online && !isSelf)
+                    ? '<button class="action-btn" style="color: #fbbf24;" onclick="disconnectUser(\'' + u.username + '\')" title="Force disconnect all tabs">Kick</button>'
+                    : '';
+
+                var storageDisplay = '<button class="storage-pill-btn" onclick="openAdminWorkspaceStorageModal(\'' + escapeHtml(u.username) + '\', \'' + escapeHtml(u.display_name || u.username) + '\')" title="Inspect and manage workspace storage">💾 ' + escapeHtml(u.storage_formatted || '0 KB') + '</button>';
+
+                var purgeStorageBtn = '<button class="action-btn" style="color: #c084fc; border-color: rgba(192, 132, 252, 0.4);" onclick="openAdminWorkspaceStorageModal(\'' + escapeHtml(u.username) + '\', \'' + escapeHtml(u.display_name || u.username) + '\')" title="Manage and purge workspace data">🧹 Purge Data</button>';
+
+                tr.innerHTML = 
+                    '<td><strong>' + escapeHtml(u.username) + '</strong>' + (isSelf ? ' <span style="font-size:10px; color:#38bdf8; font-weight:700;">(YOU)</span>' : '') + '</td>' +
+                    '<td>' + escapeHtml(u.display_name || '—') + '</td>' +
+                    '<td>' + roleBadge + '</td>' +
+                    '<td>' + presenceBadge + '</td>' +
+                    '<td>' + statusBadge + '</td>' +
+                    '<td>' + storageDisplay + '</td>' +
+                    '<td><span style="font-size:12px; color:var(--text-muted);">' + escapeHtml(u.created_at || '—') + '</span></td>' +
+                    '<td><span style="font-size:12px;">' + escapeHtml(u.last_login || 'Never') + '</span></td>' +
+                    '<td style="text-align: right;">' +
+                        '<div class="action-btns" style="justify-content: flex-end;">' +
+                            '<button class="action-btn" onclick="openResetPasswordModal(\'' + u.username + '\', \'' + escapeHtml(u.display_name) + '\')">Reset Password</button>' +
+                            purgeStorageBtn +
+                            toggleBtn +
+                            kickBtn +
+                            deleteBtn +
+                        '</div>' +
+                    '</td>';
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function showTableAlert(msg, isError) {
+            var alertEl = document.getElementById('tableAlert');
+            alertEl.style.display = 'block';
+            alertEl.style.background = isError ? 'var(--danger-bg)' : 'var(--success-bg)';
+            alertEl.style.border = '1px solid ' + (isError ? 'var(--danger)' : 'var(--success)');
+            alertEl.style.color = isError ? '#fca5a5' : '#34d399';
+            alertEl.textContent = msg;
+            setTimeout(function() {
+                alertEl.style.display = 'none';
+            }, 4000);
+        }
+
+        function openCreateUserModal() {
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newDisplayName').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('newRole').value = 'auditor';
+            document.getElementById('createUserModal').style.display = 'flex';
+        }
+
+        function openResetPasswordModal(username, displayName) {
+            document.getElementById('resetTargetUsername').value = username;
+            document.getElementById('resetTargetLabel').textContent = displayName ? displayName + ' (' + username + ')' : username;
+            document.getElementById('resetNewPassword').value = '';
+            document.getElementById('resetPwdModal').style.display = 'flex';
+        }
+
+        function openModal(modalId) {
+            var el = document.getElementById(modalId);
+            if (el) el.style.display = 'flex';
+        }
+
+        function closeModal(modalId) {
+            var el = document.getElementById(modalId);
+            if (el) el.style.display = 'none';
+        }
+
+        async function handleCreateUser(e) {
+            e.preventDefault();
+            var username = document.getElementById('newUsername').value.trim();
+            var displayName = document.getElementById('newDisplayName').value.trim();
+            var password = document.getElementById('newPassword').value;
+            var role = document.getElementById('newRole').value;
+
+            try {
+                var res = await fetch('/api/admin/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: username,
+                        display_name: displayName,
+                        password: password,
+                        role: role
+                    })
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    closeModal('createUserModal');
+                    showTableAlert('Account for ' + username + ' created successfully!', false);
+                    loadUsers();
+                } else {
+                    alert(data.error || 'Failed to create user account.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        async function handleResetPassword(e) {
+            e.preventDefault();
+            var username = document.getElementById('resetTargetUsername').value;
+            var newPassword = document.getElementById('resetNewPassword').value;
+
+            try {
+                var res = await fetch('/api/admin/users/' + encodeURIComponent(username) + '/reset_password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: newPassword })
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    closeModal('resetPwdModal');
+                    showTableAlert('Password successfully updated for ' + username + '.', false);
+                } else {
+                    alert(data.error || 'Failed to update password.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        function openAdminSelfChangePasswordModal() {
+            var alertEl = document.getElementById('selfChangePwdAlert');
+            if (alertEl) alertEl.style.display = 'none';
+            document.getElementById('selfCurrentPassword').value = '';
+            document.getElementById('selfNewPassword').value = '';
+            document.getElementById('selfConfirmPassword').value = '';
+            openModal('selfChangePwdModal');
+            document.getElementById('selfCurrentPassword').focus();
+        }
+
+        async function handleAdminSelfChangePassword(e) {
+            e.preventDefault();
+            var cur = document.getElementById('selfCurrentPassword').value;
+            var nw = document.getElementById('selfNewPassword').value;
+            var conf = document.getElementById('selfConfirmPassword').value;
+            var alertEl = document.getElementById('selfChangePwdAlert');
+            var btn = document.getElementById('selfChangeSubmitBtn');
+
+            if (nw !== conf) {
+                alertEl.textContent = 'New passwords do not match. Please verify.';
+                alertEl.style.background = 'var(--danger-bg)';
+                alertEl.style.color = 'var(--danger)';
+                alertEl.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Updating...';
+
+            try {
+                var res = await fetch('/api/auth/change_password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ current_password: cur, new_password: nw })
+                });
+                var data = await res.json();
+                if (!res.ok || data.error) {
+                    alertEl.textContent = data.error || 'Failed to update password.';
+                    alertEl.style.background = 'var(--danger-bg)';
+                    alertEl.style.color = 'var(--danger)';
+                    alertEl.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = 'Update Password';
+                } else {
+                    alertEl.textContent = 'Password updated successfully!';
+                    alertEl.style.background = 'var(--success-bg)';
+                    alertEl.style.color = 'var(--success)';
+                    alertEl.style.display = 'block';
+                    setTimeout(function() {
+                        closeModal('selfChangePwdModal');
+                        btn.disabled = false;
+                        btn.textContent = 'Update Password';
+                    }, 1200);
+                }
+            } catch (err) {
+                alertEl.textContent = 'Network error: ' + err.message;
+                alertEl.style.background = 'var(--danger-bg)';
+                alertEl.style.color = 'var(--danger)';
+                alertEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Update Password';
+            }
+        }
+
+        async function toggleUserStatus(username, activate) {
+            if (!confirm('Are you sure you want to ' + (activate ? 'activate' : 'disable') + ' user ' + username + '?')) return;
+            try {
+                var res = await fetch('/api/admin/users/' + encodeURIComponent(username) + '/toggle_status', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_active: activate })
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    showTableAlert('User ' + username + ' status updated.', false);
+                    loadUsers();
+                } else {
+                    alert(data.error || 'Failed to update user status.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        async function openAdminWorkspaceStorageModal(username, displayName) {
+            document.getElementById('admStorageTargetUsername').value = username;
+            document.getElementById('admStorageUserTitle').textContent = (displayName || username) + ' (@' + username + ')';
+            document.getElementById('admStorageUserSub').textContent = 'Loading live storage breakdown...';
+            document.getElementById('admStorageDbSize').textContent = '...';
+            document.getElementById('admStorageUploadSize').textContent = '...';
+            document.getElementById('admStorageUploadCount').textContent = '...';
+            document.getElementById('admStorageExportSize').textContent = '...';
+            document.getElementById('admStorageExportCount').textContent = '...';
+            document.getElementById('admStorageTotalSize').textContent = '...';
+            document.getElementById('admStorageHostFree').textContent = 'Host free: ...';
+
+            // Reset radio to databases
+            var defaultRad = document.querySelector('input[name="admPurgeTarget"][value="databases"]');
+            if (defaultRad) defaultRad.checked = true;
+
+            openModal('adminWorkspaceStorageModal');
+
+            try {
+                var res = await fetch('/api/admin/workspaces/' + encodeURIComponent(username) + '/storage');
+                if (!res.ok) throw new Error('Failed to fetch workspace storage details.');
+                var d = await res.json();
+                document.getElementById('admStorageUserSub').textContent = 'Private workspace storage located at: USER_DATA/workspaces/' + username;
+                document.getElementById('admStorageDbSize').textContent = d.data_str || '0 MB';
+                document.getElementById('admStorageUploadSize').textContent = d.uploads_str || '0 MB';
+                document.getElementById('admStorageUploadCount').textContent = (d.uploads_count || 0) + ' files';
+                document.getElementById('admStorageExportSize').textContent = d.exports_str || '0 MB';
+                document.getElementById('admStorageExportCount').textContent = (d.exports_count || 0) + ' reports';
+                document.getElementById('admStorageTotalSize').textContent = d.total_str || '0 MB';
+                document.getElementById('admStorageHostFree').textContent = 'Host free: ' + (d.drive_free || '--');
+            } catch (err) {
+                document.getElementById('admStorageUserSub').textContent = 'Error: ' + err.message;
+            }
+        }
+
+        async function executeAdminWorkspacePurge() {
+            var username = document.getElementById('admStorageTargetUsername').value;
+            if (!username) return;
+
+            var checkedRad = document.querySelector('input[name="admPurgeTarget"]:checked');
+            var target = checkedRad ? checkedRad.value : 'databases';
+
+            var targetDesc = {
+                'databases': 'Treasury Databases (payments.db tables)',
+                'uploads': 'Raw Uploaded Files (Excel/CSV)',
+                'exports': 'Exported Audit Reports',
+                'complete_wipe': 'ALL Workspace Data (Full Reset to 0 KB)'
+            }[target] || target;
+
+            var confirmMsg = '⚠️ ADMIN CONFIRMATION:\n\n' +
+                             'Are you sure you want to permanently purge ' + targetDesc + ' for user "' + username + '"?\n\n' +
+                             'This action will permanently reclaim disk space on the server.';
+            if (!confirm(confirmMsg)) return;
+
+            var btn = document.getElementById('admExecutePurgeBtn');
+            btn.disabled = true;
+            btn.textContent = 'Purging...';
+
+            try {
+                var res = await fetch('/api/admin/workspaces/' + encodeURIComponent(username) + '/purge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target: target })
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    alert('✅ ' + (data.message || 'Purge completed successfully.'));
+                    closeModal('adminWorkspaceStorageModal');
+                    loadUsers(true);
+                    loadSystemMetrics();
+                } else {
+                    alert('❌ Purge failed: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Execute Purge 🧹';
+            }
+        }
+
+        async function deleteUser(username) {
+            var msg = 'Are you sure you want to permanently delete user "' + username + '"?\n\n' +
+                      'Click OK to delete this account and completely wipe their private workspace from the host disk.';
+            if (!confirm(msg)) return;
+            try {
+                var res = await fetch('/api/admin/users/' + encodeURIComponent(username) + '?purge_workspace=true', {
+                    method: 'DELETE'
+                });
+                var data = await res.json();
+                if (res.ok && data.success) {
+                    showTableAlert('User ' + username + ' and their workspace data permanently removed.', false);
+                    loadUsers();
+                    loadSystemMetrics();
+                } else {
+                    alert(data.error || 'Failed to delete user.');
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST' });
+            } catch(e) {}
+            window.location.href = '/login';
+        }
+
+        window.addEventListener('DOMContentLoaded', initAdmin);
+    </script>
+</body>
+</html>

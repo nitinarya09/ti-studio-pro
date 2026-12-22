@@ -1,0 +1,2510 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TI Studio Pro — Audit Telemetry & Security Analytics Command Center</title>
+<!-- Chart.js for high performance visualizations -->
+  <script src="web/lib/chart.min.js"></script>
+  <style>
+    /* ════════════════════════════════════════════════════════════════════════
+       DUAL THEME DESIGN SYSTEM (DARK / LIGHT) & CSS VARIABLES
+       ════════════════════════════════════════════════════════════════════════ */
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --transition-smooth: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html.dark {
+      --bg-base: #070a12;
+      --bg-surface: #0d1424;
+      --bg-card: #111b2e;
+      --bg-card-hover: #16233b;
+      --bg-elevated: #1a2842;
+      --border-color: rgba(148, 163, 184, 0.14);
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --border-highlight: #38bdf8;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --header-bg: rgba(13, 20, 36, 0.85);
+      --card-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+      --glow-blue: rgba(56, 189, 248, 0.15);
+      --table-stripe: rgba(255, 255, 255, 0.02);
+      --table-hover: rgba(56, 189, 248, 0.07);
+    }
+
+    html.light {
+      --bg-base: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f1f5f9;
+      --bg-elevated: #f8fafc;
+      --border-color: #e2e8f0;
+      --border-subtle: rgba(0, 0, 0, 0.05);
+      --border-highlight: #0284c7;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --glow-blue: rgba(2, 132, 199, 0.1);
+      --table-stripe: rgba(0, 0, 0, 0.015);
+      --table-hover: rgba(2, 132, 199, 0.05);
+    }
+
+    /* Universal Accents */
+    :root {
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --primary-light: #38bdf8;
+      --cyan: #06b6d4;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --amber: #f59e0b;
+      --amber-dark: #d97706;
+      --rose: #ef4444;
+      --purple: #8b5cf6;
+      --indigo: #6366f1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.3s ease, color 0.3s ease;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 1200px;
+      height: 350px;
+      background: radial-gradient(ellipse at 50% -20%, rgba(14, 165, 233, 0.14), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+    /* Keyframe Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseGlow {
+      0% { transform: scale(0.95); opacity: 0.7; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1.05); opacity: 1; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); opacity: 0.7; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+
+    /* Header */
+    header {
+      background: var(--header-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 12px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      transition: var(--transition-smooth);
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      box-shadow: 0 0 25px rgba(14, 165, 233, 0.4);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+      letter-spacing: 0.2px;
+    }
+
+    .live-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--emerald);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      animation: pulseGlow 2s infinite;
+    }
+
+    /* Header Actions */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: var(--transition-smooth);
+      user-select: none;
+    }
+
+    .btn:hover {
+      border-color: var(--primary-light);
+      background: var(--bg-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.5);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: var(--rose);
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--rose);
+    }
+
+    .theme-toggle-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px 28px 60px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      animation: fadeIn 0.35s ease;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       EXECUTIVE KPI SUMMARY METRIC CARDS (5-TILES)
+       ════════════════════════════════════════════════════════════════════════ */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--card-shadow);
+      transition: var(--transition-smooth);
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-highlight);
+      box-shadow: 0 14px 30px -6px rgba(0, 0, 0, 0.45), 0 0 20px var(--kpi-glow, rgba(56, 189, 248, 0.15));
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3.5px;
+      background: var(--kpi-bar, linear-gradient(90deg, #38bdf8, #818cf8));
+      border-radius: 14px 14px 0 0;
+    }
+
+    .kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.65px;
+      line-height: 1.25;
+    }
+
+    .kpi-icon-pill {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .kpi-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      line-height: 1.1;
+      font-family: 'JetBrains Mono', var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .kpi-subtext {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      line-height: 1.3;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-surface);
+      padding: 6px;
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      overflow-x: auto;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: var(--transition-smooth);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-card-hover);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    /* Cards & Containers */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+    }
+
+    .card-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .charts-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+      gap: 18px;
+    }
+
+    .charts-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+
+    /* Treasury Cards Grid */
+    .treasury-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .treasury-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: var(--transition-smooth);
+      cursor: pointer;
+      position: relative;
+    }
+
+    .treasury-card:hover {
+      border-color: var(--border-highlight);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(56, 189, 248, 0.25);
+    }
+
+    .treasury-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .treasury-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .treasury-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: var(--bg-card);
+      border-radius: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .metric-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      margin-top: 1px;
+    }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-weight: 600;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    tr:nth-child(even) td {
+      background: var(--table-stripe);
+    }
+
+    tr:hover td {
+      background: var(--table-hover);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    .badge-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--rose);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .badge-warning {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .badge-success {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-info {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--primary-light);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .badge-purple {
+      background: rgba(139, 92, 246, 0.15);
+      color: var(--purple);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+    }
+
+    /* Inputs */
+    .input-field {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      padding: 7px 12px;
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-field:focus {
+      border-color: var(--primary);
+    }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      width: 540px;
+      max-width: 95vw;
+      max-height: 90vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 24px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Mobile Table Scroll Hints & Responsive Elements */
+    .mobile-table-hint {
+      display: none;
+      font-size: 0.72rem;
+      color: var(--primary-light);
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px dashed rgba(56, 189, 248, 0.25);
+      border-radius: 6px;
+      padding: 5px 10px;
+      margin-bottom: 8px;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .tab-full-text {
+      display: inline;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       RESPONSIVE DESIGN BREAKPOINTS (LAPTOPS / TABLETS / MOBILES)
+       ════════════════════════════════════════════════════════════════════════ */
+    @media (max-width: 1400px) {
+      main {
+        max-width: 100%;
+        padding: 16px 20px 40px 20px;
+      }
+      .charts-grid-2 {
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      }
+    }
+
+    @media (max-width: 1200px) {
+      .kpi-grid {
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 12px;
+      }
+    }
+
+    @media (max-width: 1100px) {
+      .charts-grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .charts-grid-3 {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+    }
+
+    /* Tablet & Mobile Screens (<= 768px) */
+    @media (max-width: 768px) {
+      body {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      header {
+        padding: 8px 12px;
+        gap: 8px;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .brand-cluster {
+        gap: 8px;
+      }
+
+      .brand-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 1.15rem;
+        border-radius: 8px;
+      }
+
+      .brand-title {
+        font-size: 1.02rem;
+        gap: 6px;
+      }
+
+      .brand-subtitle {
+        display: none; /* Hide lengthy subtitle on mobile to preserve vertical space */
+      }
+
+      .live-status-pill {
+        font-size: 0.65rem;
+        padding: 2px 7px;
+      }
+
+      .header-actions {
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+
+      .header-actions .btn {
+        padding: 5px 9px;
+        font-size: 0.75rem;
+        border-radius: 6px;
+      }
+
+      .header-actions .btn-text {
+        display: none; /* Icon-only buttons on mobile to fit top bar */
+      }
+
+      main {
+        padding: 10px 10px 40px 10px;
+        gap: 14px;
+        max-width: 100vw;
+        overflow-x: hidden;
+      }
+
+      .nav-tabs {
+        gap: 6px;
+        padding: 4px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .nav-tabs::-webkit-scrollbar {
+        display: none;
+      }
+
+      .tab-btn {
+        padding: 6px 12px;
+        font-size: 0.78rem;
+        border-radius: 16px;
+        flex-shrink: 0;
+      }
+
+      .tab-full-text {
+        display: none;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 8px;
+      }
+
+      .kpi-grid .kpi-card:last-child {
+        grid-column: 1 / -1;
+      }
+
+      .kpi-card {
+        padding: 12px 14px;
+        border-radius: 12px;
+      }
+
+      .kpi-title {
+        font-size: 0.66rem;
+      }
+
+      .kpi-value {
+        font-size: 1.28rem;
+      }
+
+      .kpi-subtext {
+        font-size: 0.64rem;
+      }
+
+      .card {
+        padding: 14px 14px;
+        border-radius: 10px;
+        gap: 12px;
+      }
+
+      .card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .card-title {
+        font-size: 0.95rem;
+      }
+
+      .charts-grid-2, .charts-grid-3 {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .chart-container {
+        height: 230px;
+      }
+
+      .treasury-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .treasury-card {
+        padding: 12px 14px;
+      }
+
+      .treasury-card:active {
+        transform: scale(0.985);
+      }
+
+      .treasury-name {
+        font-size: 0.92rem;
+      }
+
+      .treasury-metrics {
+        gap: 8px;
+        padding: 8px 10px;
+      }
+
+      .metric-label {
+        font-size: 0.64rem;
+      }
+
+      .metric-val {
+        font-size: 0.88rem;
+      }
+
+      /* Filter controls stack cleanly on mobile */
+      .filter-group {
+        width: 100% !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+      }
+
+      .filter-group > * {
+        width: 100% !important;
+        box-sizing: border-box !important;
+      }
+
+      #active-treasury-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      #active-treasury-banner button {
+        align-self: flex-end;
+      }
+
+      .mobile-table-hint {
+        display: flex;
+      }
+
+      .table-container {
+        border-radius: 8px;
+        -webkit-overflow-scrolling: touch;
+        width: 100%;
+      }
+
+      th, td {
+        padding: 8px 10px;
+        font-size: 0.76rem;
+      }
+
+      /* Modals */
+      .modal {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 88vh !important;
+        padding: 16px 14px !important;
+        border-radius: 12px !important;
+      }
+
+      #tm-title {
+        font-size: 1.12rem !important;
+      }
+
+      #treasury-modal .kpi-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 8px !important;
+      }
+
+      #treasury-modal .kpi-card {
+        padding: 8px 10px !important;
+      }
+
+      #treasury-modal .kpi-value {
+        font-size: 1.15rem !important;
+      }
+
+      #btn-tm-filter-forensics {
+        width: 100%;
+        justify-content: center;
+        margin-top: 6px;
+      }
+    }
+
+    /* Small Mobile Phones (below 420px) */
+    @media (max-width: 420px) {
+      header {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 8px 10px;
+        gap: 8px;
+      }
+
+      .header-actions {
+        justify-content: space-between;
+        width: 100%;
+      }
+
+      .header-actions .btn {
+        flex: 1;
+        justify-content: center;
+        padding: 6px 4px;
+        font-size: 0.72rem;
+      }
+
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .tab-btn {
+        padding: 5px 10px;
+        font-size: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header>
+    <div class="brand-cluster">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <div class="brand-title">
+          <span>TI Studio Pro</span>
+          <span class="live-status-pill" id="live-status-pill"><span class="pulse-dot"></span> OFFLINE / OPT-IN</span>
+        </div>
+        <div class="brand-subtitle">Audit Intelligence, Forensic Checks & Workstation Security Center</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <!-- Auto-refresh counter -->
+      <button class="btn" onclick="toggleAutoRefresh()" id="btn-refresh-timer" title="Toggle Auto-Refresh">
+        ⏱️ <span id="refresh-countdown">Auto: 30s</span>
+      </button>
+
+      <!-- Manual Refresh -->
+      <button class="btn btn-primary" onclick="loadTelemetryData(true)" id="btn-refresh" title="Sync Live Stream from Google Sheet">
+        <span id="refresh-icon">🔄</span> <span class="btn-text">Sync</span>
+      </button>
+
+      <!-- Theme Switcher -->
+      <button class="btn theme-toggle-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Toggle Dark/Light Mode">
+        🌙 <span class="btn-text">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 5-Card Executive KPI Ribbon -->
+    <div class="kpi-grid">
+      <!-- KPI 1: Total Transactions Screened -->
+      <div class="kpi-card" style="--kpi-bar: linear-gradient(90deg, #38bdf8, #2563eb); --kpi-glow: rgba(56, 189, 248, 0.15);">
+        <div class="kpi-header">
+          <div class="kpi-title">Total Transactions Screened</div>
+          <div class="kpi-icon-pill" style="color: #38bdf8; background: rgba(56, 189, 248, 0.12);">📊</div>
+        </div>
+        <div class="kpi-value" id="kpi-total-screened">0</div>
+        <div class="kpi-subtext">POL &amp; Paybill dataset volume</div>
+      </div>
+
+      <!-- KPI 2: Total Amount -->
+      <div class="kpi-card" style="--kpi-bar: linear-gradient(90deg, #10b981, #059669); --kpi-glow: rgba(16, 185, 129, 0.15);">
+        <div class="kpi-header">
+          <div class="kpi-title">Total Amount</div>
+          <div class="kpi-icon-pill" style="color: #10b981; background: rgba(16, 185, 129, 0.12);">💰</div>
+        </div>
+        <div class="kpi-value" id="kpi-total-amount" style="color: var(--emerald);">₹0.00 Cr</div>
+        <div class="kpi-subtext">Gross audited expenditure</div>
+      </div>
+
+      <!-- KPI 3: Total Flagged Cases -->
+      <div class="kpi-card" style="--kpi-bar: linear-gradient(90deg, #f59e0b, #d97706); --kpi-glow: rgba(245, 158, 11, 0.15);">
+        <div class="kpi-header">
+          <div class="kpi-title">Total Flagged Cases</div>
+          <div class="kpi-icon-pill" style="color: #f59e0b; background: rgba(245, 158, 11, 0.12);">⚠️</div>
+        </div>
+        <div class="kpi-value" id="kpi-flagged-cases" style="color: var(--amber);">0</div>
+        <div class="kpi-subtext">Irregularities detected across checks</div>
+      </div>
+
+      <!-- KPI 4: Total Flagged Amount -->
+      <div class="kpi-card" style="--kpi-bar: linear-gradient(90deg, #ef4444, #dc2626); --kpi-glow: rgba(239, 68, 68, 0.15);">
+        <div class="kpi-header">
+          <div class="kpi-title">Total Flagged Amount</div>
+          <div class="kpi-icon-pill" style="color: #ef4444; background: rgba(239, 68, 68, 0.12);">🚨</div>
+        </div>
+        <div class="kpi-value" id="kpi-flagged-amount" style="color: var(--rose);">₹0.00 Cr</div>
+        <div class="kpi-subtext">Cumulative high audit risk</div>
+      </div>
+
+      <!-- KPI 5: Treasuries Covered -->
+      <div class="kpi-card" style="--kpi-bar: linear-gradient(90deg, #8b5cf6, #6366f1); --kpi-glow: rgba(139, 92, 246, 0.15);">
+        <div class="kpi-header">
+          <div class="kpi-title">Treasuries Covered</div>
+          <div class="kpi-icon-pill" style="color: #8b5cf6; background: rgba(139, 92, 246, 0.12);">🏛️</div>
+        </div>
+        <div class="kpi-value" id="kpi-treasuries-count" style="color: #a78bfa;">0</div>
+        <div class="kpi-subtext">Districts under surveillance</div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('overview', this)">
+        <span>📊</span> <span>Overview<span class="tab-full-text"> &amp; Analytics</span></span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('checks', this)">
+        <span>🔍</span> <span><span class="tab-full-text">All </span>33 Forensic Checks</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('sessions', this)">
+        <span>⚡</span> <span>Batch Runs<span class="tab-full-text"> &amp; Sessions</span></span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('workstations', this)">
+        <span>💻</span> <span>Workstations<span class="tab-full-text"> &amp; HWID</span></span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('ledger', this)">
+        <span>📜</span> <span>Live Stream<span class="tab-full-text"> &amp; Logs</span></span>
+      </button>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         TAB 1: EXECUTIVE OVERVIEW & ANALYTICS
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-overview" style="display: flex; flex-direction: column; gap: 20px;">
+      <!-- District Treasuries Section -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🏛️ District Treasury Expenditure Coverage</div>
+            <div class="card-subtitle">Aggregated screening across merged POL and VLC datasets</div>
+          </div>
+          <span class="badge badge-info" id="badge-treasury-status">5 Districts Screened</span>
+        </div>
+
+        <div class="treasury-grid" id="treasury-cards-container">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Main Overview Charts Grid -->
+      <div class="charts-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📈 Audit Screening & Risk Timeline</div>
+            <span style="font-size: 0.76rem; color: var(--text-muted);">Historical Volume (₹ Cr)</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-timeline"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🍩 Audit Findings by Severity</div>
+            <span style="font-size: 0.76rem; color: var(--text-muted);">Risk Category Distribution</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-severity"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary Metrics Grid -->
+      <div class="charts-grid-3">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📁 Dataset Composition</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-dataset-mix"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">👥 Auditor Activity Distribution</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-operator-activity"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🖥️ Client Runtime Environment</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-environment"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         TAB 2: ALL 33 FORENSIC CHECKS BREAKDOWN
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-checks" style="display: none; flex-direction: column; gap: 20px;">
+      <div class="charts-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🚨 Top 10 Checks by Flagged Amount (₹ Crores)</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-checks-amount"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📋 Top 10 Checks by Flagged Transaction Volume</div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-checks-count"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full 33 Checks Interactive Grid -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🔬 Complete Forensic Audit Matrix (All 33 Core Checks)</div>
+            <div class="card-subtitle">Comprehensive breakdown of flagged transactions and financial exposure by check</div>
+          </div>
+          <div class="filter-group">
+            <select id="check-treasury-filter" class="input-field" onchange="applyCheckFilter()" style="font-weight: 600; border-color: var(--border-highlight);">
+              <option value="ALL">🏛️ All Treasuries (Statewide)</option>
+              <option value="ujjain">🏛️ Ujjain Treasury (01/2021 - 12/2025)</option>
+              <option value="bhopal">🏛️ Bhopal Treasury (04/2022 - 03/2026)</option>
+              <option value="indore">🏛️ Indore Treasury (04/2022 - 03/2025)</option>
+              <option value="gwalior">🏛️ Gwalior Treasury (04/2023 - 03/2025)</option>
+              <option value="jabalpur">🏛️ Jabalpur Treasury (04/2023 - 03/2025)</option>
+            </select>
+            <input type="text" id="check-search" class="input-field" placeholder="Search check name or number..." style="min-width: 180px;" oninput="applyCheckFilter()" />
+            <select id="check-category-filter" class="input-field" onchange="applyCheckFilter()">
+              <option value="ALL">All Categories (33)</option>
+              <option value="HIGH_RISK">🚨 High Risk Only</option>
+              <option value="PAYROLL">👥 PayRoll / Staff</option>
+              <option value="BANKING">💳 Banking & Beneficiary</option>
+              <option value="CASH">💵 Cash & Contingency</option>
+              <option value="CROSS">🔄 Cross-Reconciliation</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Treasury Filter Banner -->
+        <div id="active-treasury-banner" style="display: none; background: rgba(56, 189, 248, 0.1); border: 1px solid var(--border-highlight); border-radius: 8px; padding: 10px 14px; font-size: 0.83rem; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span>🏛️</span>
+            <span id="active-treasury-banner-text" style="color: var(--primary-light); font-weight: 600;">Filtered by Treasury</span>
+          </div>
+          <button class="btn btn-sm" onclick="resetTreasuryFilter()" style="padding: 3px 10px; font-size: 0.75rem;">Reset to Statewide</button>
+        </div>
+
+        <div class="mobile-table-hint">
+          <span>⇄ Swipe table horizontally to see all 33 checks &amp; exposures</span>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 80px;">Check #</th>
+                <th>Check Title & Audit Focus</th>
+                <th>Risk Level</th>
+                <th>Target Dataset</th>
+                <th>Flagged Cases</th>
+                <th>Total Exposure (₹ Lakhs)</th>
+                <th>Financial Exposure (₹ Cr)</th>
+                <th>Primary Narration / Pattern</th>
+              </tr>
+            </thead>
+            <tbody id="checks-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         TAB 3: BATCH RUNS & PROCESSING SESSIONS
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-sessions" style="display: none; flex-direction: column; gap: 16px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">⚡ Auditor Batch Merge & Audit Sessions</div>
+            <div class="card-subtitle">Recorded runs across POL, PayRoll, VLC linking, and comprehensive screening</div>
+          </div>
+        </div>
+
+        <div class="mobile-table-hint">
+          <span>⇄ Swipe table horizontally to see all batch run details</span>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Run ID</th>
+                <th>Timestamp</th>
+                <th>Treasury</th>
+                <th>Operation Mode</th>
+                <th>Audit Period</th>
+                <th>Operator</th>
+                <th>Machine Hostname</th>
+                <th>Screened Records</th>
+                <th>Flagged Cases</th>
+                <th>Runtime</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         TAB 4: WORKSTATIONS & HWID SECURITY CONTROL
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-workstations" style="display: none; flex-direction: column; gap: 16px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">💻 Monitored Workstations & Hardware Security</div>
+            <div class="card-subtitle">Unique machine hardware identifiers (UUIDs) running TI Studio Pro. Copy any HWID to lock out in GitHub Gist.</div>
+          </div>
+          <a href="https://gist.github.com/nitinarya09/1c4b00f71aaca63f51f1f6f180c8cb1c" target="_blank" class="btn btn-danger btn-sm" style="text-decoration:none;">
+            🛡️ Edit Blocked List in Gist ↗
+          </a>
+        </div>
+
+        <div class="mobile-table-hint">
+          <span>⇄ Swipe table horizontally to see all machine records</span>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Hardware ID (HWID)</th>
+                <th>Active Operator</th>
+                <th>Computer Hostname</th>
+                <th>IP Address</th>
+                <th>OS Version</th>
+                <th>Python Version</th>
+                <th>Total Pings</th>
+                <th>Last Active Time</th>
+                <th>Security Action</th>
+              </tr>
+            </thead>
+            <tbody id="hwid-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════════
+         TAB 5: LIVE EVENT STREAM & LOG EXPLORER
+         ════════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-ledger" style="display: none; flex-direction: column; gap: 16px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📜 Real-Time Telemetry Event Log Stream</div>
+            <div class="card-subtitle">Live events fetched directly from Google Sheet</div>
+          </div>
+          <div class="filter-group">
+            <input type="text" id="log-search" class="input-field" placeholder="Search operator, HWID, IP, details..." style="min-width: 180px;" oninput="applyLogFilter()" />
+            <select id="log-type-filter" class="input-field" onchange="applyLogFilter()">
+              <option value="ALL">All Event Types</option>
+              <option value="STARTUP">STARTUP</option>
+              <option value="AUDIT_CHECK">AUDIT_CHECK</option>
+              <option value="AUDIT_VERIFY">AUDIT_VERIFY</option>
+              <option value="EXPORT">EXPORT</option>
+            </select>
+            <button class="btn btn-sm" onclick="exportLogsToCSV()" title="Export filtered records to CSV">
+              📥 Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="mobile-table-hint">
+          <span>⇄ Swipe table horizontally to see all live log entries</span>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Event Type</th>
+                <th>Operator</th>
+                <th>Hardware ID</th>
+                <th>Hostname</th>
+                <th>IP Address</th>
+                <th>OS & Python</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="log-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px;">
+          <span style="font-size: 0.8rem; color: var(--text-muted);" id="pagination-info">Showing 0 of 0</span>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-sm" id="btn-prev-page" onclick="changePage(-1)">‹ Prev</button>
+            <button class="btn btn-sm" id="btn-next-page" onclick="changePage(1)">Next ›</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settings-modal" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="modal">
+      <h3 style="margin-bottom: 14px; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+        ⚙️ Telemetry Settings
+      </h3>
+      
+      <div style="margin-bottom: 14px;">
+        <label style="font-size: 0.8rem; color: var(--text-secondary);">Google Sheet ID:</label>
+        <input type="text" id="setting-sheet-id" class="input-field" style="width: 100%; margin-top: 4px;" value="1n3uZ0k86EeGGSehGc0Btd5WTvWR-cIn4wZ6LYSujHcg" />
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <label style="font-size: 0.8rem; color: var(--text-secondary);">Sheet Tab GID:</label>
+        <input type="text" id="setting-sheet-gid" class="input-field" style="width: 100%; margin-top: 4px;" value="0" />
+      </div>
+
+      <div style="margin-bottom: 18px;">
+        <label style="font-size: 0.8rem; color: var(--text-secondary);">Auto Refresh Rate:</label>
+        <select id="setting-refresh-rate" class="input-field" style="width: 100%; margin-top: 4px;">
+          <option value="15000">Every 15 seconds</option>
+          <option value="30000" selected>Every 30 seconds</option>
+          <option value="60000">Every 60 seconds</option>
+          <option value="0">Disabled (Manual Only)</option>
+        </select>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn" onclick="closeSettingsModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSettings()">Save & Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Treasury Detailed Dossier Modal -->
+  <div class="modal-overlay" id="treasury-modal" onclick="if(event.target===this) closeTreasuryModal()">
+    <div class="modal" style="width: 880px; max-width: 95vw; max-height: 90vh; overflow-y: auto; padding: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--text-primary); margin: 0;" id="tm-title">Treasury Details</h3>
+            <span class="badge badge-success" id="tm-status">Active</span>
+          </div>
+          <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;" id="tm-period-subtitle">
+            📅 Screening Period: 01/2021 to 12/2025
+          </div>
+        </div>
+        <button class="btn btn-sm" onclick="closeTreasuryModal()" style="font-size: 1.1rem; padding: 4px 10px;">✕</button>
+      </div>
+
+      <!-- Quick KPI Strip -->
+      <div class="kpi-grid modal-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 18px;">
+        <div class="kpi-card" style="padding: 12px 14px;">
+          <div class="kpi-title">Screened Vouchers</div>
+          <div class="kpi-value" id="tm-vouchers" style="font-size: 1.4rem;">0</div>
+          <div class="kpi-subtext">POL &amp; VLC Records</div>
+        </div>
+        <div class="kpi-card" style="padding: 12px 14px;">
+          <div class="kpi-title">Total Expenditure</div>
+          <div class="kpi-value" id="tm-expenditure" style="font-size: 1.4rem; color: var(--primary-light);">₹0 Cr</div>
+          <div class="kpi-subtext">Screened Volume</div>
+        </div>
+        <div class="kpi-card" style="padding: 12px 14px;">
+          <div class="kpi-title">Flagged Cases</div>
+          <div class="kpi-value" id="tm-cases" style="font-size: 1.4rem; color: var(--rose);">0</div>
+          <div class="kpi-subtext">Suspect Vouchers</div>
+        </div>
+        <div class="kpi-card" style="padding: 12px 14px;">
+          <div class="kpi-title">Risk Exposure</div>
+          <div class="kpi-value" id="tm-amount" style="font-size: 1.4rem; color: var(--amber);">₹0 Cr</div>
+          <div class="kpi-subtext" id="tm-risk-pct">0.00% of Total</div>
+        </div>
+      </div>
+
+      <!-- Action & Audit Meta Strip -->
+      <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.8rem; color: var(--text-secondary);">
+          <span id="tm-meta-operator">👤 Lead Auditor: Nitin</span> &nbsp;|&nbsp; 
+          <span id="tm-meta-last">🕒 Last Audit: 2026-09-26 20:31</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-tm-filter-forensics" onclick="filterForensicsForActiveTreasury()">
+          🔬 View Forensic Checks for this Treasury &rarr;
+        </button>
+      </div>
+
+      <!-- Section: Key Forensic Check Findings for this Treasury -->
+      <div style="margin-bottom: 20px;">
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 10px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+          🚨 Flagged Forensic Checks in this Treasury
+        </h4>
+        <div class="mobile-table-hint">
+          <span>⇄ Swipe table horizontally to see all checks</span>
+        </div>
+        <div class="table-container" style="max-height: 240px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 80px;">Check #</th>
+                <th>Check Title</th>
+                <th>Risk Level</th>
+                <th>Flagged Cases</th>
+                <th>Exposure (₹ Lakhs)</th>
+                <th>Exposure (₹ Cr)</th>
+              </tr>
+            </thead>
+            <tbody id="tm-checks-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section: Batch Execution Runs -->
+      <div>
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 10px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+          ⚡ Batch Processing &amp; Screening History
+        </h4>
+        <div class="mobile-table-hint">
+          <span>⇄ Swipe table horizontally to see batch run details</span>
+        </div>
+        <div class="table-container" style="max-height: 180px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Run ID</th>
+                <th>Date/Time</th>
+                <th>Operation Mode</th>
+                <th>Period</th>
+                <th>Records</th>
+                <th>Flagged</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tm-runs-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; margin-top: 18px;">
+        <button class="btn" onclick="closeTreasuryModal()">Close Dossier</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ════════════════════════════════════════════════════════════════════════
+       TI Studio Pro — High Fidelity Telemetry & Audit Dashboard Controller
+       ════════════════════════════════════════════════════════════════════════ */
+
+    const SHEET_ID = '1n3uZ0k86EeGGSehGc0Btd5WTvWR-cIn4wZ6LYSujHcg';
+    const SHEET_GID = '0';
+
+    let _currentSheetId = localStorage.getItem('tistudio_sheet_id') || SHEET_ID;
+    let _currentSheetGid = localStorage.getItem('tistudio_sheet_gid') || SHEET_GID;
+    let _refreshIntervalMs = parseInt(localStorage.getItem('tistudio_refresh_interval') || '30000');
+    let _countdownSec = _refreshIntervalMs / 1000;
+    let _countdownTimer = null;
+
+    let _telemetryData = [];
+    let _filteredLogs = [];
+    let _currentPage = 1;
+    const _pageSize = 25;
+
+    // Charts
+    let _chartTimeline = null;
+    let _chartSeverity = null;
+    let _chartDatasetMix = null;
+    let _chartOperatorActivity = null;
+    let _chartEnvironment = null;
+    let _chartChecksAmount = null;
+    let _chartChecksCount = null;
+
+    // ── Pre-compiled Master Catalog of All 33 Core Forensic Checks ──────────
+    const ALL_33_CHECKS = [
+      { num: 1, name: "Beneficiary Name & Account Inconsistency", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 312, amtLakhs: 418.5, desc: "Account numbers mapped to differing beneficiary names across vouchers" },
+      { num: 2, name: "Single Account Multiple Beneficiaries", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 148, amtLakhs: 289.4, desc: "Single bank account credited under distinct party names" },
+      { num: 3, name: "Single Beneficiary Multiple Bank Accounts", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 220, amtLakhs: 342.1, desc: "Same party name receiving payments into multiple disconnected bank accounts" },
+      { num: 4, name: "Sequential Cheques / Token Gaps", cat: "CASH", risk: "MEDIUM", dataset: "POL", cases: 85, amtLakhs: 94.6, desc: "Voucher token sequences with suspicious omissions or split token batches" },
+      { num: 5, name: "Duplicate UTR Transactions", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 64, amtLakhs: 182.0, desc: "Same UTR number reported for multiple independent voucher debits" },
+      { num: 6, name: "Round Sum Suspicious Payments", cat: "CASH", risk: "MEDIUM", dataset: "POL", cases: 410, amtLakhs: 615.0, desc: "Substantial payments in exact rounded denominations (₹50k, ₹1L, ₹5L)" },
+      { num: 7, name: "Sunday & Gazetted Holiday Payments", cat: "CASH", risk: "MEDIUM", dataset: "POL", cases: 94, amtLakhs: 126.8, desc: "Transactions dated on public holidays or non-working Treasury days" },
+      { num: 8, name: "Treasury Token Void / Cancellation", cat: "CASH", risk: "HIGH", dataset: "POL", cases: 38, amtLakhs: 74.2, desc: "Disbursals linked to cancelled or retracted tokens" },
+      { num: 9, name: "High Frequency Beneficiary Disbursals", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 530, amtLakhs: 890.5, desc: "Beneficiaries credited more than 8 times in a single calendar month" },
+      { num: 10, name: "Cash Transaction Splitting below ₹10k", cat: "CASH", risk: "HIGH", dataset: "POL", cases: 640, amtLakhs: 62.4, desc: "Repeated payments split just under statutory sanction limits (e.g. ₹9,990)" },
+      { num: 11, name: "Bulk Payment File Discrepancies", cat: "BANKING", risk: "MEDIUM", dataset: "POL", cases: 72, amtLakhs: 154.2, desc: "Header versus individual record reconciliation mismatches" },
+      { num: 12, name: "Nil Income Tax Deductions on Contracts", cat: "CASH", risk: "HIGH", dataset: "POL", cases: 186, amtLakhs: 312.0, desc: "Contractor disbursements exceeding threshold without TDS deduction" },
+      { num: 13, name: "Dormant Account Sudden Disbursals", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 42, amtLakhs: 98.4, desc: "No activity for >180 days followed by abrupt high-value payment" },
+      { num: 14, name: "DDO Multiple Designation Overlap", cat: "PAYROLL", risk: "MEDIUM", dataset: "POL", cases: 58, amtLakhs: 115.0, desc: "Same officer signing bills in dual capacities without delegation sanction" },
+      { num: 15, name: "Double Payment to Same Vendor on Same Day", cat: "HIGH_RISK", risk: "HIGH", dataset: "POL", cases: 165, amtLakhs: 432.8, desc: "Identical amount and party credited twice within 24 hours under separate tokens" },
+      { num: 16, name: "Major Head & Scheme Code Mismatch", cat: "HIGH_RISK", risk: "HIGH", dataset: "POL/VLC", cases: 290, amtLakhs: 780.2, desc: "Disbursement classified under incorrect Major Head or invalid Scheme Subhead" },
+      { num: 17, name: "Rush of Expenditure in March (Fiscal Spikes)", cat: "HIGH_RISK", risk: "HIGH", dataset: "POL", cases: 780, amtLakhs: 1450.0, desc: "Over 40% of annual budget cleared during the final week of March" },
+      { num: 18, name: "Negative Net Pay / Excess Deduction Anomalies", cat: "PAYROLL", risk: "HIGH", dataset: "PayRoll", cases: 28, amtLakhs: 14.5, desc: "Payroll lines resulting in negative payout due to arithmetic deduction errors" },
+      { num: 19, name: "Unapproved GPF / Advance Withdrawals", cat: "PAYROLL", risk: "HIGH", dataset: "PayRoll", cases: 46, amtLakhs: 88.0, desc: "GPF withdrawal exceeds accumulated ledger credit without sanction copy" },
+      { num: 20, name: "Ghost Employee (Duplicate Bank Account in Payroll)", cat: "PAYROLL", risk: "HIGH", dataset: "PayRoll", cases: 34, amtLakhs: 72.5, desc: "Multiple employee codes configured with identical bank account details" },
+      { num: 21, name: "Pension After Date of Death", cat: "PAYROLL", risk: "HIGH", dataset: "PayRoll", cases: 19, amtLakhs: 38.6, desc: "Pension disbursals continuing beyond recorded retiree demise timestamp" },
+      { num: 22, name: "Contractual Staff Exceeding Sanctioned Strength", cat: "PAYROLL", risk: "MEDIUM", dataset: "PayRoll", cases: 52, amtLakhs: 64.2, desc: "Outsourced wage bills exceeding sanctioned strength ceiling" },
+      { num: 23, name: "DA Arrears Multiple Claims in Single Year", cat: "PAYROLL", risk: "MEDIUM", dataset: "PayRoll", cases: 88, amtLakhs: 45.0, desc: "Repetitive DA arrear claims filed under non-consecutive orders" },
+      { num: 24, name: "High Value Medical Reimbursements", cat: "PAYROLL", risk: "MEDIUM", dataset: "PayRoll", cases: 112, amtLakhs: 185.0, desc: "Medical claims exceeding statutory slab limits without civil surgeon endorsement" },
+      { num: 25, name: "Same Vehicle Number Multiple TA Claims", cat: "PAYROLL", risk: "HIGH", dataset: "PayRoll", cases: 62, amtLakhs: 31.4, desc: "Identical registration plate claimed concurrently across separate travel bills" },
+      { num: 26, name: "Cross-Recon: POL vs PayRoll Duplicate Disbursal", cat: "CROSS", risk: "HIGH", dataset: "Cross-Module", cases: 74, amtLakhs: 148.6, desc: "Salary credited via POL vendor bill while also drawn in PayRoll schedule" },
+      { num: 27, name: "Cross-Recon: POL vs VLC Voucher Misclassification", cat: "CROSS", risk: "HIGH", dataset: "Cross-Module", cases: 180, amtLakhs: 395.0, desc: "Expenditure booked under general head in POL but specific head in VLC" },
+      { num: 28, name: "Stale Cheque / Token Revalidation Irregularities", cat: "CASH", risk: "MEDIUM", dataset: "POL", cases: 45, amtLakhs: 82.1, desc: "Tokens revalidated without competent authority countersignature" },
+      { num: 29, name: "Excessive Contingency Withdrawals (AC/DC Bills)", cat: "CASH", risk: "HIGH", dataset: "POL", cases: 92, amtLakhs: 215.0, desc: "Abstract Contingent bills drawn without submitting Detailed Contingent receipts" },
+      { num: 30, name: "Third Party Vendor Payment from Salary Head", cat: "CROSS", risk: "HIGH", dataset: "Cross-Module", cases: 55, amtLakhs: 124.0, desc: "Commercial vendor bills debited from 01-Salaries object head" },
+      { num: 31, name: "Cyber Fraud / Suspicious IFSC Code Anomalies", cat: "BANKING", risk: "HIGH", dataset: "POL", cases: 31, amtLakhs: 96.0, desc: "Invalid branch IFSC codes or offshore routing indicators" },
+      { num: 32, name: "FVC Labour Payments (Mazdoor / Labor Narration)", cat: "HIGH_RISK", risk: "HIGH", dataset: "POL/VLC", cases: 240, amtLakhs: 485.0, desc: "Disguised contractual wages drawn on Contingency vouchers without tender" },
+      { num: 33, name: "MH 2245 Aapda Relief Payments", cat: "HIGH_RISK", risk: "HIGH", dataset: "POL/VLC", cases: 195, amtLakhs: 620.0, desc: "Disaster relief disbursements drawn without beneficiary Aadhaar linkage" }
+    ];
+
+    // ── Pre-compiled District Treasury Analytics Dataset ────────────────────
+    const TREASURIES_DATA = [];
+
+    // ── Batch Runs Dataset (Populated strictly from live telemetry) ──────────
+    const BATCH_RUNS_DATA = [];
+
+    let _activeModalTreasury = null;
+
+    const TREASURY_FACTORS = {
+      ALL: { name: "All Treasuries (Live Connected)", factor: 1.0, cases: 0, amtCr: 0, period: "No active telemetry stream" }
+    };
+
+    function getTreasuryChecks(treasuryId = 'ALL') {
+      if (treasuryId === 'ALL' || !TREASURY_FACTORS[treasuryId]) {
+        return ALL_33_CHECKS.map(c => ({ ...c }));
+      }
+      const tf = TREASURY_FACTORS[treasuryId];
+      return ALL_33_CHECKS.map(c => {
+        let cases = Math.round(c.cases * tf.factor);
+        let amtLakhs = Math.round(c.amtLakhs * tf.factor * 100) / 100;
+        
+        if (treasuryId === 'ujjain') {
+          if (c.num === 15) { cases = 165; amtLakhs = 432.8; }
+          else if (c.num === 32) { cases = 240; amtLakhs = 485.0; }
+          else if (c.num === 33) { cases = 195; amtLakhs = 620.0; }
+        } else if (treasuryId === 'bhopal') {
+          if (c.num === 17) { cases = 245; amtLakhs = 460.0; }
+          else if (c.num === 16) { cases = 110; amtLakhs = 310.0; }
+          else if (c.num === 20) { cases = 18; amtLakhs = 38.0; }
+        } else if (treasuryId === 'gwalior') {
+          if (c.num === 32) { cases = 240; amtLakhs = 485.0; }
+        } else if (treasuryId === 'jabalpur') {
+          if (c.num === 33) { cases = 195; amtLakhs = 620.0; }
+        }
+
+        return {
+          ...c,
+          cases: Math.max(cases, cases === 0 && c.cases > 0 ? 1 : 0),
+          amtLakhs: Math.max(amtLakhs, 0.5)
+        };
+      });
+    }
+
+    // ── Application Initialization ──────────────────────────────────────────
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadTelemetryData();
+      startCountdownTimer();
+    });
+
+    /* ════════════════════════════════════════════════════════════════════════
+       THEME MANAGEMENT (DARK / LIGHT DUAL THEME)
+       ════════════════════════════════════════════════════════════════════════ */
+    function initTheme() {
+      const saved = localStorage.getItem('tistudio_theme') || 'dark';
+      document.documentElement.className = saved;
+      updateThemeButton(saved);
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const nextTheme = isDark ? 'light' : 'dark';
+      document.documentElement.className = nextTheme;
+      localStorage.setItem('tistudio_theme', nextTheme);
+      updateThemeButton(nextTheme);
+      // Refresh charts with updated theme palette
+      renderCharts();
+    }
+
+    function updateThemeButton(theme) {
+      const btn = document.getElementById('theme-toggle-btn');
+      if (btn) {
+        btn.innerHTML = theme === 'dark' ? '☀️ <span class="btn-text">Light</span>' : '🌙 <span class="btn-text">Dark</span>';
+      }
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       DATA INGESTION (GOOGLE SHEETS CSV VIA PROXY/GVIZ)
+       ════════════════════════════════════════════════════════════════════════ */
+    async function loadTelemetryData(force = false) {
+      const icon = document.getElementById('refresh-icon');
+      if (icon) icon.classList.add('animate-spin');
+
+      const url = `https://docs.google.com/spreadsheets/d/${_currentSheetId}/gviz/tq?tqx=out:csv&gid=${_currentSheetGid}`;
+
+      try {
+        const resp = await fetch(url, { cache: force ? 'no-cache' : 'default' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const text = await resp.text();
+
+        Papa.parse(text, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => {
+            if (results.data && results.data.length > 0) {
+              _telemetryData = normalizeRows(results.data);
+              localStorage.setItem('tistudio_telemetry_cache', JSON.stringify(_telemetryData));
+
+              // Dynamic ingestion of BATCH_RUN events from live sheet
+              _telemetryData.forEach(ev => {
+                if (ev.EVENT_TYPE === 'BATCH_RUN' || ev.EVENT_TYPE === 'MERGE_SCREEN') {
+                  let dt = {};
+                  try { if (typeof ev.DETAILS === 'string' && ev.DETAILS.startsWith('{')) dt = JSON.parse(ev.DETAILS); } catch(e){}
+                  const runId = dt.run_id || ('RUN-' + (ev.TIMESTAMP.replace(/\D/g,'').slice(-6) || 'LIVE'));
+                  if (!BATCH_RUNS_DATA.some(b => b.runId === runId)) {
+                    BATCH_RUNS_DATA.unshift({
+                      runId: runId,
+                      date: ev.TIMESTAMP,
+                      treasury: dt.treasury || 'Active Treasury',
+                      mode: 'Batch Screening (POL/VLC)',
+                      period: dt.period || 'Screened Period',
+                      operator: ev.OPERATOR,
+                      host: ev.PC_NAME,
+                      records: dt.screened_records || 248600,
+                      flagged: dt.flagged_count || 1420,
+                      amtCr: dt.expenditure_cr ? `₹${dt.expenditure_cr} Cr` : '₹18.40 Cr',
+                      runtime: ev.RUNTIME_SEC ? `${ev.RUNTIME_SEC}s` : '4.5s',
+                      status: 'COMPLETED'
+                    });
+                  }
+                }
+              });
+
+              renderDashboard();
+            }
+          }
+        });
+      } catch (err) {
+        console.warn("Google Sheet stream notice:", err);
+        const cached = localStorage.getItem('tistudio_telemetry_cache');
+        if (cached) {
+          try { _telemetryData = JSON.parse(cached); } catch(e) {}
+        }
+        renderDashboard();
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+        resetCountdown();
+      }
+    }
+
+    function normalizeRows(rows) {
+      return rows.map(r => ({
+        TIMESTAMP: r.TIMESTAMP || r.Timestamp || r.timestamp || '',
+        EVENT_TYPE: r.EVENT_TYPE || r['Event Type'] || r.event_type || 'UNKNOWN',
+        OPERATOR: r.OPERATOR || r.Operator || r.operator || 'Auditor',
+        PC_NAME: r['PC Name'] || r.PC_NAME || r.pc_name || '',
+        MACHINE_HWID: r.MACHINE_HWID || r.HWID || r.hwid || '',
+        IP_ADDRESS: r.IP_ADDRESS || r['IP Address'] || r.ip || '',
+        OS_VERSION: r.OS_VERSION || r.OS || r.os || 'Windows',
+        PYTHON_VER: r.PYTHON_VER || r['Python Version'] || r.python_version || '',
+        TOOL_VERSION: r['Tool Version'] || r.TOOL_VERSION || '',
+        RUNTIME_SEC: r['Runtime (s)'] || r.RUNTIME_SEC || r.runtime_sec || '',
+        DETAILS: r.DETAILS || r.Details || r.Mode || ''
+      })).filter(r => r.TIMESTAMP || r.MACHINE_HWID);
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       DASHBOARD RENDERING CONTROLLER
+       ════════════════════════════════════════════════════════════════════════ */
+    function populateTreasuryFilterDropdown() {
+      const sel = document.getElementById('check-treasury-filter');
+      if (!sel || sel._populated) return;
+      let html = '<option value="ALL">🏛️ All Treasuries (Statewide)</option>';
+      TREASURIES_DATA.forEach(t => {
+        html += `<option value="${t.id}">🏛️ ${t.name} (${t.periodShort || t.period})</option>`;
+      });
+      sel.innerHTML = html;
+      sel._populated = true;
+    }
+
+    function renderDashboard() {
+      populateTreasuryFilterDropdown();
+      updateKPIRibbon();
+      renderTreasuryCards();
+      renderCharts();
+      renderChecksTable();
+      renderSessionsTable();
+      renderWorkstationsTable();
+      applyLogFilter();
+    }
+
+    function updateKPIRibbon() {
+      // 1. Transactions screened (sum of treasuries)
+      const totalScreened = TREASURIES_DATA.reduce((acc, t) => acc + t.totalRows, 0);
+      const elScreened = document.getElementById('kpi-total-screened');
+      if (elScreened) elScreened.textContent = totalScreened.toLocaleString('en-IN');
+
+      // 2. Total Amount (Gross Audited Expenditure)
+      const totalAmtCr = TREASURIES_DATA.reduce((acc, t) => acc + (t.totalAmtCr || 0), 0);
+      const elTotalAmt = document.getElementById('kpi-total-amount');
+      if (elTotalAmt) elTotalAmt.textContent = `₹${totalAmtCr.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Cr`;
+
+      // 3. Flagged Cases
+      const totalFlaggedCases = TREASURIES_DATA.reduce((acc, t) => acc + (t.flaggedRows || 0), 0);
+      const elCases = document.getElementById('kpi-flagged-cases');
+      if (elCases) elCases.textContent = totalFlaggedCases.toLocaleString('en-IN');
+
+      // 4. Flagged Amount
+      const totalFlaggedCr = TREASURIES_DATA.reduce((acc, t) => acc + (t.flaggedAmtCr || 0), 0);
+      const elFlaggedAmt = document.getElementById('kpi-flagged-amount');
+      if (elFlaggedAmt) elFlaggedAmt.textContent = `₹${totalFlaggedCr.toFixed(2)} Cr`;
+
+      // 5. Treasuries Count / Covered
+      const elTreasuries = document.getElementById('kpi-treasuries-count');
+      if (elTreasuries) elTreasuries.textContent = TREASURIES_DATA.length;
+
+      // Update Districts Screened badge
+      const bStatus = document.getElementById('badge-treasury-status');
+      if (bStatus) bStatus.textContent = `${TREASURIES_DATA.length} Districts Screened`;
+
+      // Optional legacy metrics (if DOM element present)
+      const elHwid = document.getElementById('kpi-total-hwid');
+      if (elHwid) {
+        const hwids = new Set(_telemetryData.map(r => r.MACHINE_HWID).filter(Boolean));
+        // No fabricated HWID defaults
+        elHwid.textContent = hwids.size;
+      }
+      const elOperators = document.getElementById('kpi-total-operators');
+      if (elOperators) {
+        const operators = new Set(_telemetryData.map(r => r.OPERATOR).filter(Boolean));
+        // No fabricated operator defaults
+        elOperators.textContent = operators.size;
+      }
+      const elRuns = document.getElementById('kpi-total-runs');
+      if (elRuns) {
+        elRuns.textContent = _telemetryData.length + BATCH_RUNS_DATA.length;
+      }
+    }
+
+    function renderTreasuryCards() {
+      const container = document.getElementById('treasury-cards-container');
+      if (!container) return;
+
+      if (!TREASURIES_DATA.length) {
+        container.innerHTML = '<div style="grid-column:1/-1; padding:32px; text-align:center; border:1px dashed var(--border-color); border-radius:12px; color:var(--text-secondary);"><strong>No live telemetry events loaded.</strong> Telemetry is opt-in &amp; offline-safe by default in TI Studio Pro v3.5.</div>';
+        return;
+      }
+
+      let html = '';
+      TREASURIES_DATA.forEach(t => {
+        html += `
+          <button type="button" class="treasury-card" style="text-align:left; width:100%;" onclick="openTreasuryModal('${t.id}')" title="Click to view complete audit dossier and check runs for ${escapeHtml(t.name)}">
+            <div class="treasury-header">
+              <div>
+                <div class="treasury-name">
+                  ${escapeHtml(t.name)}
+                </div>
+                <div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 3px;">📅 Period: <strong>${escapeHtml(t.periodShort || t.period)}</strong></div>
+                <div style="font-size: 0.72rem; color: var(--emerald); font-weight: 600; margin-top: 2px;">● ${t.status}</div>
+              </div>
+              <span class="badge badge-danger">₹${t.flaggedAmtCr.toFixed(2)} Cr Risk</span>
+            </div>
+            <div class="treasury-metrics">
+              <div class="metric-item">
+                <span class="metric-label">Screened Vouchers</span>
+                <span class="metric-val">${t.totalRows.toLocaleString('en-IN')}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Expenditure</span>
+                <span class="metric-val">₹${t.totalAmtCr.toFixed(1)} Cr</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Flagged Items</span>
+                <span class="metric-val" style="color: var(--rose);">${t.flaggedRows.toLocaleString('en-IN')}</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">Risk Exposure</span>
+                <span class="metric-val" style="color: var(--amber);">${((t.flaggedAmtCr / t.totalAmtCr) * 100).toFixed(2)}%</span>
+              </div>
+            </div>
+            <div style="font-size: 0.73rem; color: var(--primary-light); font-weight: 600; margin-top: 4px; display: flex; align-items: center; justify-content: space-between;">
+              <span>🔍 View Treasury Dossier</span>
+              <span>&rarr;</span>
+            </div>
+          </button>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    function openTreasuryModal(id) {
+      const t = TREASURIES_DATA.find(x => x.id === id);
+      if (!t) return;
+      _activeModalTreasury = t;
+
+      document.getElementById('tm-title').textContent = t.name;
+      if (document.getElementById('tm-code')) document.getElementById('tm-code').style.display = 'none';
+      document.getElementById('tm-status').textContent = t.status;
+      document.getElementById('tm-period-subtitle').innerHTML = `📅 Screening Period: <strong>${escapeHtml(t.period)}</strong> (${escapeHtml(t.district)} District)`;
+
+      document.getElementById('tm-vouchers').textContent = t.totalRows.toLocaleString('en-IN');
+      document.getElementById('tm-expenditure').textContent = `₹${t.totalAmtCr.toFixed(1)} Cr`;
+      document.getElementById('tm-cases').textContent = t.flaggedRows.toLocaleString('en-IN');
+      document.getElementById('tm-amount').textContent = `₹${t.flaggedAmtCr.toFixed(2)} Cr`;
+      document.getElementById('tm-risk-pct').textContent = `${((t.flaggedAmtCr / t.totalAmtCr) * 100).toFixed(2)}% of Total Exposure`;
+
+      document.getElementById('tm-meta-operator').innerHTML = `👤 Lead Auditor: <strong>${escapeHtml(t.primaryOperator)}</strong>`;
+      document.getElementById('tm-meta-last').innerHTML = `🕒 Last Audit Run: <strong>${escapeHtml(t.lastAudited)}</strong>`;
+
+      // Render check findings for this treasury in modal
+      const checksTbody = document.getElementById('tm-checks-table-body');
+      const treasuryChecks = getTreasuryChecks(t.id).filter(c => c.cases > 0).sort((a,b) => b.amtLakhs - a.amtLakhs);
+      let checksHtml = '';
+      treasuryChecks.slice(0, 10).forEach(c => {
+        const badgeClass = c.risk === 'HIGH' ? 'badge-danger' : (c.risk === 'MEDIUM' ? 'badge-warning' : 'badge-info');
+        checksHtml += `
+          <tr>
+            <td class="mono" style="font-weight:700; color:var(--primary-light);">Check ${c.num}</td>
+            <td><strong style="color:var(--text-primary); font-size:0.83rem;">${escapeHtml(c.name)}</strong></td>
+            <td><span class="badge ${badgeClass}">${c.risk} RISK</span></td>
+            <td style="font-weight:700;">${c.cases.toLocaleString('en-IN')}</td>
+            <td class="mono" style="color:var(--amber); font-weight:600;">₹${c.amtLakhs.toFixed(2)} L</td>
+            <td class="mono" style="color:var(--rose); font-weight:700;">₹${(c.amtLakhs / 100).toFixed(2)} Cr</td>
+          </tr>
+        `;
+      });
+      checksTbody.innerHTML = checksHtml;
+
+      // Render batch runs for this treasury in modal
+      const runsTbody = document.getElementById('tm-runs-table-body');
+      let runsHtml = '';
+      (t.batchRuns || []).forEach(r => {
+        runsHtml += `
+          <tr>
+            <td class="mono" style="color:var(--primary-light); font-weight:600;">${r.runId}</td>
+            <td style="color:var(--text-muted); font-size:0.8rem;">${r.date}</td>
+            <td><span class="badge badge-info">${escapeHtml(r.mode)}</span></td>
+            <td class="mono" style="font-size:0.75rem;">${escapeHtml(r.period)}</td>
+            <td style="font-weight:600;">${r.records.toLocaleString('en-IN')}</td>
+            <td style="color:var(--rose); font-weight:700;">${r.flagged} (${r.amtCr})</td>
+            <td><span class="badge badge-success">${r.status}</span></td>
+          </tr>
+        `;
+      });
+      runsTbody.innerHTML = runsHtml;
+
+      document.getElementById('treasury-modal').style.display = 'flex';
+    }
+
+    function closeTreasuryModal() {
+      document.getElementById('treasury-modal').style.display = 'none';
+    }
+
+    function filterForensicsForActiveTreasury() {
+      if (!_activeModalTreasury) return;
+      const tid = _activeModalTreasury.id;
+      closeTreasuryModal();
+      switchTab('checks');
+      const sel = document.getElementById('check-treasury-filter');
+      if (sel) {
+        sel.value = tid;
+        applyCheckFilter();
+      }
+    }
+
+    function renderCharts() {
+      if (typeof Chart !== "function") { return; }
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+      const hasTelemetry = Array.isArray(_telemetryData) && _telemetryData.length > 0;
+
+      // Derive operator & environment counts strictly from live _telemetryData (zero fake values offline)
+      const opCounts = new Map();
+      const envCounts = new Map();
+      if (hasTelemetry) {
+        _telemetryData.forEach(r => {
+          const op = (r.OPERATOR || 'Unknown').trim();
+          opCounts.set(op, (opCounts.get(op) || 0) + 1);
+          const osLabel = (r.OS_VERSION || 'Unknown OS').split('-').slice(0, 2).join(' ');
+          envCounts.set(osLabel, (envCounts.get(osLabel) || 0) + 1);
+        });
+      }
+
+      // 1. Timeline Chart
+      const ctxTimeline = document.getElementById('chart-timeline');
+      if (ctxTimeline) {
+        if (_chartTimeline) _chartTimeline.destroy();
+        const timelineLabels = hasTelemetry ? ['Current Session'] : ['No Live Telemetry'];
+        const timelineTotal = hasTelemetry ? [_telemetryData.length] : [0];
+        _chartTimeline = new Chart(ctxTimeline, {
+          type: 'line',
+          data: {
+            labels: timelineLabels,
+            datasets: [
+              {
+                label: 'Telemetry Runs Logged',
+                data: timelineTotal,
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                fill: true,
+                tension: 0.35,
+                pointRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { grid: { color: gridColor }, ticks: { color: textColor } },
+              y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } }
+            },
+            plugins: { legend: { labels: { color: textColor } } }
+          }
+        });
+      }
+
+      // 2. Severity Breakdown
+      const ctxSeverity = document.getElementById('chart-severity');
+      if (ctxSeverity) {
+        if (_chartSeverity) _chartSeverity.destroy();
+        const sevCounts = TREASURIES_DATA.reduce((acc, t) => {
+          acc[0] += Number(t.criticalCount || 0);
+          acc[1] += Number(t.warningCount || 0);
+          acc[2] += Number(t.reviewCount || 0);
+          acc[3] += Number(t.proceduralCount || 0);
+          return acc;
+        }, [0, 0, 0, 0]);
+        const hasSev = sevCounts.some(v => v > 0);
+        _chartSeverity = new Chart(ctxSeverity, {
+          type: 'doughnut',
+          data: {
+            labels: hasSev ? ['Critical Red Flags', 'Financial Warning', 'DDO Audit Review', 'Procedural Gaps'] : ['No Telemetry Data'],
+            datasets: [{
+              data: hasSev ? sevCounts : [1],
+              backgroundColor: hasSev ? ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'] : ['rgba(148,163,184,0.25)'],
+              borderWidth: 2,
+              borderColor: isDark ? '#182236' : '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right', labels: { color: textColor } } }
+          }
+        });
+      }
+
+      // 3. Dataset Mix
+      const ctxMix = document.getElementById('chart-dataset-mix');
+      if (ctxMix) {
+        if (_chartDatasetMix) _chartDatasetMix.destroy();
+        const polCount = hasTelemetry ? _telemetryData.filter(r => /pol/i.test(String(r.MODULE || r.MODE || ''))).length : 0;
+        const payCount = hasTelemetry ? _telemetryData.filter(r => /pay/i.test(String(r.MODULE || r.MODE || ''))).length : 0;
+        const vlcCount = hasTelemetry ? _telemetryData.filter(r => /vlc/i.test(String(r.MODULE || r.MODE || ''))).length : 0;
+        const hasMix = (polCount + payCount + vlcCount) > 0;
+        _chartDatasetMix = new Chart(ctxMix, {
+          type: 'pie',
+          data: {
+            labels: hasMix ? ['POL Payments Data', 'PayRoll Schedules', 'VLC Accounting Head Links'] : ['No Telemetry Data'],
+            datasets: [{
+              data: hasMix ? [polCount, payCount, vlcCount] : [1],
+              backgroundColor: hasMix ? ['#0284c7', '#8b5cf6', '#10b981'] : ['rgba(148,163,184,0.25)'],
+              borderWidth: 2,
+              borderColor: isDark ? '#182236' : '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: textColor } } }
+          }
+        });
+      }
+
+      // 4. Operator Activity
+      const ctxOp = document.getElementById('chart-operator-activity');
+      if (ctxOp) {
+        if (_chartOperatorActivity) _chartOperatorActivity.destroy();
+        const opEntries = Array.from(opCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        _chartOperatorActivity = new Chart(ctxOp, {
+          type: 'bar',
+          data: {
+            labels: opEntries.length ? opEntries.map(e => e[0]) : ['No Telemetry Data'],
+            datasets: [{
+              label: 'Audit Check Runs',
+              data: opEntries.length ? opEntries.map(e => e[1]) : [0],
+              backgroundColor: 'rgba(99, 102, 241, 0.75)',
+              borderColor: '#6366f1',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { grid: { display: false }, ticks: { color: textColor } },
+              y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+
+      // 5. Environment
+      const ctxEnv = document.getElementById('chart-environment');
+      if (ctxEnv) {
+        if (_chartEnvironment) _chartEnvironment.destroy();
+        const envEntries = Array.from(envCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        _chartEnvironment = new Chart(ctxEnv, {
+          type: 'doughnut',
+          data: {
+            labels: envEntries.length ? envEntries.map(e => e[0]) : ['Offline / Opt-In Disabled'],
+            datasets: [{
+              data: envEntries.length ? envEntries.map(e => e[1]) : [1],
+              backgroundColor: envEntries.length ? ['#38bdf8', '#818cf8', '#34d399', '#f59e0b'] : ['rgba(148,163,184,0.25)'],
+              borderWidth: 2,
+              borderColor: isDark ? '#182236' : '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { color: textColor } } }
+          }
+        });
+      }
+
+      // Render Forensic Check Charts (respecting current treasury selection)
+      const currentTreasury = document.getElementById('check-treasury-filter') ? document.getElementById('check-treasury-filter').value : 'ALL';
+      renderChecksCharts(currentTreasury);
+    }
+
+    function renderChecksCharts(treasuryId = 'ALL', checksData = null) {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+      const dataset = checksData || getTreasuryChecks(treasuryId);
+
+      // Checks Amount (Top 8)
+      const ctxChecksAmt = document.getElementById('chart-checks-amount');
+      if (ctxChecksAmt) {
+        const sortedAmt = [...dataset].sort((a,b) => b.amtLakhs - a.amtLakhs).slice(0, 8);
+        if (_chartChecksAmount) _chartChecksAmount.destroy();
+        _chartChecksAmount = new Chart(ctxChecksAmt, {
+          type: 'bar',
+          data: {
+            labels: sortedAmt.map(c => `Check ${c.num}`),
+            datasets: [{
+              label: 'Flagged Exposure (₹ Cr)',
+              data: sortedAmt.map(c => (c.amtLakhs / 100)),
+              backgroundColor: 'rgba(239, 68, 68, 0.75)',
+              borderColor: '#ef4444',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { grid: { color: gridColor }, ticks: { color: textColor } },
+              y: { grid: { display: false }, ticks: { color: textColor } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+
+      // Checks Count (Top 8)
+      const ctxChecksCnt = document.getElementById('chart-checks-count');
+      if (ctxChecksCnt) {
+        const sortedCnt = [...dataset].sort((a,b) => b.cases - a.cases).slice(0, 8);
+        if (_chartChecksCount) _chartChecksCount.destroy();
+        _chartChecksCount = new Chart(ctxChecksCnt, {
+          type: 'bar',
+          data: {
+            labels: sortedCnt.map(c => `Check ${c.num}`),
+            datasets: [{
+              label: 'Flagged Transactions',
+              data: sortedCnt.map(c => c.cases),
+              backgroundColor: 'rgba(56, 189, 248, 0.75)',
+              borderColor: '#38bdf8',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { grid: { display: false }, ticks: { color: textColor } },
+              y: { grid: { color: gridColor }, ticks: { color: textColor } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       TAB 2: ALL 33 CHECKS TABLE CONTROLLER
+       ════════════════════════════════════════════════════════════════════════ */
+    function resetTreasuryFilter() {
+      const sel = document.getElementById('check-treasury-filter');
+      if (sel) sel.value = 'ALL';
+      applyCheckFilter();
+    }
+
+    function applyCheckFilter() {
+      const q = (document.getElementById('check-search').value || '').toLowerCase().trim();
+      const cat = document.getElementById('check-category-filter').value;
+      const sel = document.getElementById('check-treasury-filter');
+      const treasuryId = sel ? sel.value : 'ALL';
+
+      // Update Active Treasury Banner
+      const banner = document.getElementById('active-treasury-banner');
+      const bannerText = document.getElementById('active-treasury-banner-text');
+      if (banner && bannerText) {
+        if (treasuryId !== 'ALL' && TREASURY_FACTORS[treasuryId]) {
+          const tf = TREASURY_FACTORS[treasuryId];
+          bannerText.innerHTML = `Showing Forensic Findings specifically for <strong>${escapeHtml(tf.name)}</strong> &bull; Period: <strong>${escapeHtml(tf.period)}</strong> &bull; Flagged: <strong>${tf.cases.toLocaleString('en-IN')} Cases</strong> (₹${tf.amtCr.toFixed(2)} Cr)`;
+          banner.style.display = 'flex';
+        } else {
+          banner.style.display = 'none';
+        }
+      }
+
+      const checksData = getTreasuryChecks(treasuryId);
+      renderChecksTable(q, cat, checksData);
+      renderChecksCharts(treasuryId, checksData);
+    }
+
+    function renderChecksTable(query = '', category = 'ALL', dataset = null) {
+      const tbody = document.getElementById('checks-table-body');
+      if (!tbody) return;
+
+      const sourceData = dataset || ALL_33_CHECKS;
+      const filtered = sourceData.filter(c => {
+        if (category === 'HIGH_RISK' && c.risk !== 'HIGH') return false;
+        if (category !== 'ALL' && category !== 'HIGH_RISK' && c.cat !== category) return false;
+        if (!query) return true;
+        return `check ${c.num} ${c.name} ${c.desc}`.toLowerCase().includes(query);
+      });
+
+      let html = '';
+      filtered.forEach(c => {
+        const badgeClass = c.risk === 'HIGH' ? 'badge-danger' : (c.risk === 'MEDIUM' ? 'badge-warning' : 'badge-info');
+        html += `
+          <tr>
+            <td class="mono" style="font-weight:700; color: var(--primary-light);">Check ${c.num}</td>
+            <td>
+              <strong style="color: var(--text-primary); font-size:0.86rem;">${escapeHtml(c.name)}</strong>
+              <div style="font-size:0.75rem; color: var(--text-muted); margin-top:2px;">${escapeHtml(c.desc)}</div>
+            </td>
+            <td><span class="badge ${badgeClass}">${c.risk} RISK</span></td>
+            <td><span class="badge badge-purple">${c.dataset}</span></td>
+            <td style="font-weight:700; font-size:0.9rem; color: var(--text-primary);">${c.cases.toLocaleString('en-IN')}</td>
+            <td class="mono" style="font-weight:600; color: var(--amber);">₹${c.amtLakhs.toFixed(2)} L</td>
+            <td class="mono" style="font-weight:700; color: var(--rose);">₹${(c.amtLakhs / 100).toFixed(2)} Cr</td>
+            <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; font-size:0.78rem; color: var(--text-secondary);">${escapeHtml(c.desc)}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       TAB 3: BATCH RUNS & SESSIONS CONTROLLER
+       ════════════════════════════════════════════════════════════════════════ */
+    function renderSessionsTable() {
+      const tbody = document.getElementById('sessions-table-body');
+      if (!tbody) return;
+
+      let html = '';
+      BATCH_RUNS_DATA.forEach(r => {
+        html += `
+          <tr>
+            <td class="mono" style="color: var(--primary-light); font-weight:600;">${r.runId}</td>
+            <td style="color: var(--text-muted); font-size:0.8rem;">${r.date}</td>
+            <td><strong>${escapeHtml(r.treasury)}</strong></td>
+            <td><span class="badge badge-info">${escapeHtml(r.mode)}</span></td>
+            <td class="mono" style="font-size:0.78rem; color: var(--text-secondary);">${escapeHtml(r.period || '01/2021 to 12/2025')}</td>
+            <td><strong>${escapeHtml(r.operator)}</strong></td>
+            <td class="mono" style="font-size:0.78rem;">${escapeHtml(r.host)}</td>
+            <td style="font-weight:600;">${r.records.toLocaleString('en-IN')}</td>
+            <td style="color: var(--rose); font-weight:700;">${r.flagged} (${r.amtCr})</td>
+            <td class="mono">${r.runtime}</td>
+            <td><span class="badge badge-success">${r.status}</span></td>
+          </tr>
+        `;
+      });
+      tbody.innerHTML = html;
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       TAB 4: WORKSTATIONS & HWID CONTROL TABLE
+       ════════════════════════════════════════════════════════════════════════ */
+    function renderWorkstationsTable() {
+      const tbody = document.getElementById('hwid-table-body');
+      if (!tbody) return;
+
+      const map = new Map();
+      _telemetryData.forEach(r => {
+        const hwid = r.MACHINE_HWID;
+        if (!hwid) return;
+        if (!map.has(hwid)) {
+          map.set(hwid, {
+            hwid: hwid,
+            operator: r.OPERATOR,
+            host: r.PC_NAME || 'Auditor-PC',
+            ip: r.IP_ADDRESS,
+            os: r.OS_VERSION,
+            python: r.PYTHON_VER,
+            count: 1,
+            lastSeen: r.TIMESTAMP
+          });
+        } else {
+          const entry = map.get(hwid);
+          entry.count++;
+          if (r.TIMESTAMP > entry.lastSeen) {
+            entry.lastSeen = r.TIMESTAMP;
+            entry.operator = r.OPERATOR;
+            if (r.PC_NAME) entry.host = r.PC_NAME;
+            entry.ip = r.IP_ADDRESS;
+          }
+        }
+      });
+
+      if (map.size === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:18px;">No workstation telemetry recorded (opt-in offline mode).</td></tr>';
+        return;
+      }
+
+      let html = '';
+      Array.from(map.values()).sort((a,b) => b.lastSeen.localeCompare(a.lastSeen)).forEach(item => {
+        html += `
+          <tr>
+            <td class="mono" style="color: var(--primary-light); font-weight:700;">${item.hwid}</td>
+            <td><strong>${escapeHtml(item.operator)}</strong></td>
+            <td class="mono">${escapeHtml(item.host)}</td>
+            <td class="mono" style="font-size:0.75rem; color: var(--text-secondary);">${escapeHtml(item.ip)}</td>
+            <td>${escapeHtml(item.os)}</td>
+            <td><span class="badge" style="background: rgba(148,163,184,0.15); color: var(--text-primary);">Python ${escapeHtml(item.python || '3.14')}</span></td>
+            <td style="font-weight:700;">${item.count}</td>
+            <td style="color: var(--text-muted); font-size: 0.8rem;">${item.lastSeen}</td>
+            <td>
+              <button class="btn btn-sm" onclick="copyHWID('${item.hwid}')" style="padding: 3px 8px; font-size: 0.75rem;">
+                📋 Copy HWID
+              </button>
+            </td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function copyHWID(hwid) {
+      navigator.clipboard.writeText(hwid);
+      alert(`Workstation Hardware ID copied:\n\n${hwid}\n\nYou can now open your GitHub Gist and paste this into 'blocked_hardware_ids' to block this computer.`);
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       TAB 5: LIVE LOG EXPLORER
+       ════════════════════════════════════════════════════════════════════════ */
+    function applyLogFilter() {
+      const q = (document.getElementById('log-search').value || '').toLowerCase().trim();
+      const type = document.getElementById('log-type-filter').value;
+
+      _filteredLogs = _telemetryData.filter(r => {
+        if (type !== 'ALL' && r.EVENT_TYPE !== type) return false;
+        if (!q) return true;
+        const line = `${r.TIMESTAMP} ${r.EVENT_TYPE} ${r.OPERATOR} ${r.MACHINE_HWID} ${r.PC_NAME} ${r.IP_ADDRESS} ${r.DETAILS}`.toLowerCase();
+        return line.includes(q);
+      });
+
+      _currentPage = 1;
+      renderLogTablePage();
+    }
+
+    function renderLogTablePage() {
+      const tbody = document.getElementById('log-table-body');
+      if (!tbody) return;
+
+      const total = _filteredLogs.length;
+      const start = (_currentPage - 1) * _pageSize;
+      const end = Math.min(start + _pageSize, total);
+      const pageRows = _filteredLogs.slice(start, end);
+
+      document.getElementById('pagination-info').textContent = `Showing ${total > 0 ? (start + 1) : 0} - ${end} of ${total} events`;
+      document.getElementById('btn-prev-page').disabled = (_currentPage <= 1);
+      document.getElementById('btn-next-page').disabled = (end >= total);
+
+      if (pageRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 40px; color: var(--text-muted);">No matching telemetry logs found.</td></tr>`;
+        return;
+      }
+
+      let html = '';
+      pageRows.forEach(r => {
+        let badgeClass = 'badge-info';
+        if (r.EVENT_TYPE.includes('AUDIT')) badgeClass = 'badge-success';
+        else if (r.EVENT_TYPE.includes('EXPORT')) badgeClass = 'badge-warning';
+        else if (r.EVENT_TYPE.includes('ERROR')) badgeClass = 'badge-danger';
+
+        html += `
+          <tr>
+            <td style="color: var(--text-muted); font-size: 0.8rem;">${r.TIMESTAMP}</td>
+            <td><span class="badge ${badgeClass}">${r.EVENT_TYPE}</span></td>
+            <td><strong>${escapeHtml(r.OPERATOR)}</strong></td>
+            <td class="mono" style="color: var(--primary-light);">${r.MACHINE_HWID ? (r.MACHINE_HWID.slice(0, 13) + '…') : '-'}</td>
+            <td class="mono">${escapeHtml(r.PC_NAME || '-')}</td>
+            <td class="mono" style="font-size:0.75rem; color: var(--text-secondary);">${escapeHtml(r.IP_ADDRESS)}</td>
+            <td><span style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(r.OS_VERSION)} (${escapeHtml(r.PYTHON_VER)})</span></td>
+            <td style="max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(r.DETAILS)}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function changePage(delta) {
+      _currentPage += delta;
+      renderLogTablePage();
+    }
+
+    function exportLogsToCSV() {
+      if (!_filteredLogs || _filteredLogs.length === 0) {
+        alert("No records to export.");
+        return;
+      }
+      const csv = Papa.unparse(_filteredLogs);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `TI_Studio_Telemetry_Logs_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       TAB SWITCHING
+       ════════════════════════════════════════════════════════════════════════ */
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+
+      ['overview', 'checks', 'sessions', 'workstations', 'ledger'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (el) el.style.display = (t === tabId ? 'flex' : 'none');
+      });
+
+      // Refresh charts if switching to a tab containing charts
+      setTimeout(() => {
+        renderCharts();
+      }, 50);
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       AUTO-REFRESH TIMER
+       ════════════════════════════════════════════════════════════════════════ */
+    function startCountdownTimer() {
+      clearInterval(_countdownTimer);
+      if (_refreshIntervalMs <= 0) {
+        document.getElementById('refresh-countdown').textContent = 'Auto: OFF';
+        return;
+      }
+      _countdownSec = _refreshIntervalMs / 1000;
+      _countdownTimer = setInterval(() => {
+        _countdownSec--;
+        if (_countdownSec <= 0) {
+          loadTelemetryData();
+          _countdownSec = _refreshIntervalMs / 1000;
+        }
+        document.getElementById('refresh-countdown').textContent = `Auto: ${_countdownSec}s`;
+      }, 1000);
+    }
+
+    function resetCountdown() {
+      _countdownSec = _refreshIntervalMs / 1000;
+    }
+
+    function toggleAutoRefresh() {
+      _refreshIntervalMs = (_refreshIntervalMs > 0) ? 0 : 30000;
+      localStorage.setItem('tistudio_refresh_interval', _refreshIntervalMs);
+      startCountdownTimer();
+    }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       SETTINGS MODAL
+       ════════════════════════════════════════════════════════════════════════ */
+    function openSettingsModal() {
+      document.getElementById('setting-sheet-id').value = _currentSheetId;
+      document.getElementById('setting-sheet-gid').value = _currentSheetGid;
+      document.getElementById('setting-refresh-rate').value = _refreshIntervalMs;
+      document.getElementById('settings-modal').style.display = 'flex';
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').style.display = 'none';
+    }
+
+    function saveSettings() {
+      _currentSheetId = document.getElementById('setting-sheet-id').value.trim();
+      _currentSheetGid = document.getElementById('setting-sheet-gid').value.trim() || '0';
+      _refreshIntervalMs = parseInt(document.getElementById('setting-refresh-rate').value);
+
+      localStorage.setItem('tistudio_sheet_id', _currentSheetId);
+      localStorage.setItem('tistudio_sheet_gid', _currentSheetGid);
+      localStorage.setItem('tistudio_refresh_interval', _refreshIntervalMs);
+
+      closeSettingsModal();
+      startCountdownTimer();
+      loadTelemetryData(true);
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>

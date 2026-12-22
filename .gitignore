@@ -1,0 +1,34 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+api_token.txt
+browser_state.json
+
+# User data & databases
+USER_DATA/
+*.db
+*.sqlite
+*.sqlite3
+
+# Large binaries & build outputs
+*.exe
+*.zip
+dist/
+build/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+back-up/
+logs/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db

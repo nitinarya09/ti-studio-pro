@@ -1,0 +1,163 @@
+.tabcontentstyle { /*style of tab content container*/
+	position: relative;
+	z-index: 1;
+	top: 0px;
+	left: 0px;
+	background-color: #494949;
+	border-left: 2px outset #e8e8e8;
+	border-bottom: outset 2px #e8e8e8;
+	border-right: outset 2px #e8e8e8;
+	margin-bottom: 1px;
+	padding: 4px;
+	float: left;
+	width: 99.5%;
+}
+
+.tabcontent {
+	z-index: 1;
+	display: none;
+	min-height: 690px;/*Change from 380px to 690px for cross-browsing -jessica September 2nd ,2014*/
+	border-top: outset 2px #e8e8e8;
+	border-left: outset 2px #e8e8e8;
+	border-right: inset 2px #e8e8e8;
+	border-bottom: inset 2px #e8e8e8;
+	/*	border-top: solid 1px #a9cbec;
+	border-left: solid 1px #a9cbec;
+	border-right: solid 1px #daebfe;
+	border-bottom: solid 1px #daebfe;*/
+	background: #ffffff;
+	margin: 3px;
+	padding: 3px;
+}
+
+.tabcontentstyleForPopup { /*style of tab content container*/
+	position: relative;
+	z-index: 1;
+	top: 0px;
+	left: 0px;
+	background-color: #7fa87f;
+	border-left: 2px outset #b8c6a6;
+	border-bottom: ridge 2px #7fa87f;
+	border-right: ridge 2px #7fa87f;
+	margin-bottom: 1px;
+	padding: 4px;
+	height:100%;
+}
+
+.tabcontentForPopup {
+	z-index: 1;
+	display: none;
+	min-height: 380px;
+	height:auto !important;	
+	height:498px;
+	border-top: ridge 2px #7fa87f;
+	border-left: ridge 2px #7fa87f;
+	border-right: 2px inset #b8c6a6;
+	border-bottom: 2px inset #b8c6a6;
+	/*	border-top: solid 1px #a9cbec;
+	border-left: solid 1px #a9cbec;
+	border-right: solid 1px #daebfe;
+	border-bottom: solid 1px #daebfe;*/
+	background: #ffffff;
+	padding: 3px;
+}
+
+.tabNavigationBar {
+	width: 100%;
+}
+
+.tabnavtd {
+	padding: 5px 0 0 0;
+	text-align: right;
+}
+
+.tabnavtd input {
+	border-top: solid 1px #FFFFFF;
+	border-left: solid 1px #FFFFFF;
+	border-right: solid 1px gray;
+	border-bottom: solid 1px gray;
+	background: #ccddee;
+	width: 80px;
+	font-weight: bold;
+	color: #000000;
+}
+
+.tabnavtd input:FOCUS {
+	background: #AAAAAA;
+}
+
+@media print {
+	.tabcontent {
+		display: block !important;
+	}
+}
+
+#tabmenu ul,#tabmenu li {
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+#tabmenu {
+	border-left: 1px solid #9a9a9a;
+	z-index: 2;
+	width: 100%;
+	/*height : 27px;  change by joshi jay and shripal change code :- cdj2s2*/
+}
+
+#tabmenu li {
+	float: left;
+	border-right: 1px solid #1e436c;
+	border-top: 1px solid #898989;
+	/*width: 150px; -- changed by Sagar*/ 
+	max-width: 230px;
+    min-width: 150px;
+}
+
+#tabmenu a {
+	font-weight: bold;
+	display: block;
+	cursor: pointer;
+	padding: 5px 5px;
+}
+
+#tabmenu a:hover {
+	color: white;
+}
+
+#tabmenu li a.selected {
+	border-bottom: 1px solid #494949;	
+	background: #494949 url(images/shadeactive.gif) top repeat-x ;
+	color: #000033;
+	font-weight:bold;
+	/* width: 140px; */
+	max-width: 220px;
+    min-width: 140px;
+}
+
+#tabmenu li a.unselected {
+	color: black;
+	border-bottom: 1px solid #909090;
+	/*width: 140px;*/
+	max-width: 220px;
+    min-width: 140px;
+	background: #494949 url(images/shade-inactive.gif) top repeat-x ;
+	/* background: #ffffff; url(images/main-menu-bg.png) top repeat-x;*/
+}
+
+#tabmenu a:link,#tabmenu a:visited,#tabmenu a:active {
+	color: black; /* change code cdj2se*/
+	text-decoration: none;
+}
+
+.clearfix:after {
+	content: ".";
+	display: block;
+	height: 0;
+	clear: both;
+	visibility: hidden;
+}
+
+.clearfix {
+	display: inline-table;
+}

@@ -1,0 +1,42 @@
+[
+    {
+        "id": "custom_1",
+        "name": "High-Value Payments (Rs 10 Lakhs & Above)",
+        "description": "Flags all individual payments exceeding Rs 10,00,000 for mandatory senior management sanction and voucher verification.",
+        "risk_level": "HIGH",
+        "rule_type": "filter",
+        "condition": "Amount_Paid >= 1000000",
+        "match_mode": "AND",
+        "criteria": [
+            {
+                "id": 1,
+                "field": "Amount_Paid",
+                "operator": "gte",
+                "val1": "1000000",
+                "val2": ""
+            }
+        ],
+        "enabled": true,
+        "created_at": "2026-01-01 00:00:00"
+    },
+    {
+        "id": "custom_2",
+        "name": "Weekend / Non-Working Day Payments",
+        "description": "Detects transactions with payment or voucher dates falling on a Sunday (possible off-hours disbursals).",
+        "risk_level": "MEDIUM",
+        "rule_type": "filter",
+        "condition": "dayofweek(COALESCE(TRY_STRPTIME(Date_of_Payment, '%d/%m/%Y'), TRY_STRPTIME(Date_of_Payment, '%d-%m-%Y'), TRY_CAST(Date_of_Payment AS DATE))) IN (0, 7)",
+        "match_mode": "AND",
+        "criteria": [
+            {
+                "id": 1,
+                "field": "Date_of_Payment",
+                "operator": "is_sunday",
+                "val1": "",
+                "val2": ""
+            }
+        ],
+        "enabled": true,
+        "created_at": "2026-01-01 00:00:00"
+    }
+]

@@ -1,0 +1,77 @@
+{
+    "flag_1": {
+        "bill_types": "default",
+        "da_rate": 55.0,
+        "hra_rate": 10.0,
+        "ias_hra_rate": 20.0,
+        "gp_da_rate": 257.0,
+        "gp_hra_rate": 10.0
+    },
+    "flag_2": {
+        "bill_types": "default",
+        "max_increase_pct": 10.0,
+        "exclude_arrear_bills": true
+    },
+    "flag_3": {
+        "bill_types": "IAS-GPF Paybill, IAS-NPS Paybill, MP State-DPF Leave Salary Bill, MP State-DPF Paybill, MP State-DPF Stop Salary Payment Bill, MP State-DPF Subsistence Grant (Jeevan Nivah Battha), MP State-GPF Leave Salary Bill, MP State-GPF Paybill, MP State-GPF Stop Salary Payment Bill, MP State-GPF Subsistence Grant (Jeevan Nivah Battha), MP State-NPS Leave Salary Bill, MP State-NPS Paybill, MP State-NPS Stop Salary Payment Bill, MP State-NPS Subsistence Grant (Jeevan Nivah Battha), NoN Regular NPS Paybill, NoN Regular Paybill, NoN Regular Stop Salary Payment Bill, Samvilian Shikshak-NPS Paybill, UGC-GPF Paybill, UGC-NPS Paybill",
+        "hra_rate": 10.0,
+        "ias_hra_rate": 20.0,
+        "gpf_rate": 6.0,
+        "exclude_arrear_bills": false
+    },
+    "flag_4": {
+        "bill_types": "IAS-GPF Paybill, IAS-NPS Paybill, MP State-DPF Leave Salary Bill, MP State-DPF Paybill, MP State-DPF Stop Salary Payment Bill, MP State-DPF Subsistence Grant (Jeevan Nivah Battha), MP State-GPF Leave Salary Bill, MP State-GPF Paybill, MP State-GPF Remaining 7th Pay Arrear Bill, MP State-GPF Stop Salary Payment Bill, MP State-GPF Subsistence Grant (Jeevan Nivah Battha), MP State-NPS Arrear Bill (After 01-JAN-2024), MP State-NPS Arrear Bill (After 01-JULY-2017), MP State-NPS Arrear Bill (Jan-2006 To Dec-2015), MP State-NPS DA Arrear Bill (After 01-JAN-2024), MP State-NPS Leave Salary Bill, MP State-NPS Paybill, MP State-NPS Remaining 7th Pay Arrear Bill, MP State-NPS Stop Salary Payment Bill, MP State-NPS Subsistence Grant (Jeevan Nivah Battha), NoN Regular NPS Paybill, NoN Regular Paybill, NoN Regular Stop Salary Payment Bill, Samvilian Shikshak-NPS DA Arrear Bill (After 01-JAN-2024), Samvilian Shikshak-NPS Paybill, UGC-GPF Paybill, UGC-NPS Arrear Bill (After 01-JAN-2024), UGC-NPS Arrear Bill (After 01-JULY-2017), UGC-NPS Paybill",
+        "exclude_arrear_bills": true,
+        "taxable_threshold": 1275000.0,
+        "tds_percent": 90.0
+    },
+    "flag_5": {
+        "bill_types": "default",
+        "multiplier": 2.0
+    },
+    "flag_6": {
+        "bill_types": "default",
+        "max_increase_pct": 10.0
+    },
+    "flag_7": {
+        "bill_types": "default"
+    },
+    "flag_8": {
+        "bill_types": "default",
+        "max_tx_count": 14
+    },
+    "flag_9": {
+        "bill_types": "default",
+        "max_pay_jump_pct": 15.0
+    },
+    "flag_10": {
+        "bill_types": "default",
+        "da_tolerance": 50.0
+    },
+    "flag_11": {
+        "bill_types": "default"
+    },
+    "flag_101": {
+        "bill_types": "default",
+        "gpf_rate": 6.0
+    },
+    "flag_102": {
+        "bill_types": "default",
+        "taxable_threshold": 1275000.0,
+        "tds_percent": 90.0
+    },
+    "global": {
+        "case_reviews": {
+            "PAY-CHECK_3-A140407071-2025_04": {
+                "case_id": "PAY-CHECK_3-A140407071-2025_04",
+                "uc_code": "Check 3",
+                "employee_code": "A140407071",
+                "period": "2025_04",
+                "status": "NOT_SUSTAINED",
+                "remark": "changed",
+                "reviewer": "Auditor",
+                "updated_at": "2026-11-05 12:12:20"
+            }
+        }
+    }
+}

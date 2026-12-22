@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+    window.onerror = function(message, source, lineno, colno, error) {
+        var errStr = message + " at " + source + ":" + lineno + ":" + colno;
+        console.error(errStr);
+        if (window.pywebview && pywebview.api && pywebview.api.log_js_error) {
+            pywebview.api.log_js_error(errStr);
+        }
+    };
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TI Studio Pro</title>
+        <link rel="icon" type="image/png" href="/assets/icon.png">
+    <link rel="apple-touch-icon" href="/assets/icon.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TI Studio Pro">
+    <link rel="stylesheet" href="css/styles.css?v=3.5.2">
+</head>
+<body class="theme-dark">
+
+    <!-- Username Modal -->
+    <div id="username-modal" class="modal-overlay" style="display:none">
+        <div class="modal-content" style="width:400px">
+            <div class="modal-body" style="text-align:left; padding:30px 25px;">
+                <h3 id="username-modal-title" style="margin-bottom:8px; font-size:16px; font-weight:bold;">Auditor Verification</h3>
+                <p class="text-muted" style="margin-bottom:14px; font-size:12px;">Please enter your name to verify and setup your workspace:</p>
+                <input type="text" id="username-input" placeholder="Enter your name" style="font-size:13px; margin-bottom:14px; width:100%; padding:10px 14px;" onkeydown="if(event.key==='Enter')submitUsername()" />
+                <button class="btn btn-primary" style="width:100%; justify-content:center; padding:10px 20px; font-weight:bold; font-size:13px;" onclick="submitUsername()">Verify and Launch</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Treasury Name Modal -->
+    <div id="treasury-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="treasury-modal-title" style="display:none" onclick="if(event.target===this)closeTreasuryModal();">
+        <div class="modal-content" style="width:420px; position:relative;">
+            <div class="modal-header" style="padding:18px 24px 14px; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+                <h3 id="treasury-modal-title" style="margin:0; font-size:16px; font-weight:bold;">Enter Treasury Name</h3>
+                <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeTreasuryModal()" title="Close" style="background:none; border:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer; padding:4px 8px; min-width:28px; min-height:28px; line-height:1; border-radius:4px;">✕</button>
+            </div>
+            <div class="modal-body" style="text-align:left; padding:20px 24px;">
+                <label for="treasury-input" class="text-muted" style="display:block; margin-bottom:14px; font-size:12px;">Please enter the Treasury Name to set up your analysis directory:</label>
+                <input type="text" id="treasury-input" aria-label="Treasury Name" placeholder="Enter Treasury Name (e.g. Gwalior)" style="font-size:13px; margin-bottom:18px; width:100%; padding:10px 14px;" onkeydown="if(event.key==='Enter')submitTreasuryName(); if(event.key==='Escape')closeTreasuryModal();" />
+                <div style="display:flex; gap:10px; justify-content:flex-end;">
+                    <button class="btn btn-secondary" style="flex:1; justify-content:center; padding:10px 14px; font-weight:600; font-size:13px;" onclick="closeTreasuryModal()">Cancel</button>
+                    <button class="btn btn-primary" style="flex:1; justify-content:center; padding:10px 20px; font-weight:600; font-size:13px;" onclick="submitTreasuryName()">Submit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Toast Container -->
+    <div id="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Progress Overlay -->
+    <div id="progress-overlay" class="progress-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="progress-message">
+        <div class="progress-content">
+            <div id="progress-spinner" class="spinner" aria-hidden="true"></div>
+            <div id="progress-message" role="status" aria-live="polite">Processing...</div>
+            <div id="progress-bar-container" class="progress-bar-container">
+                <div id="progress-bar" class="progress-bar-fill"></div>
+            </div>
+            <div id="progress-actions" style="display:flex; gap:10px; justify-content:center; align-items:center; margin-top:14px;">
+                <button id="progress-cancel-btn" class="btn btn-sm btn-cancel-progress" style="display:none;" onclick="cancelActiveProgress()" title="Cancel operation">✕ Cancel</button>
+                <button id="progress-minimize-btn" class="btn btn-sm btn-secondary" style="font-size:0.75rem; padding:5px 14px; border-radius:14px; opacity:0.85;" onclick="minimizeProgressToDock()">Run in Background ▾</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Spinner Overlay (corner, non-blocking) -->
+    <div id="export-spinner-overlay" style="display:none">
+        <div class="export-spinner-ring"></div>
+        <div class="export-spinner-msg">Exporting…</div>
+        <button id="export-spinner-cancel-btn" onclick="cancelCurrentExport()" title="Cancel and stop export process" aria-label="Cancel Export">✕</button>
+    </div>
+
+    <!-- Export Done Modal -->
+    <div id="export-done-modal" class="modal-overlay" style="display:none">
+        <div class="modal-content" style="width:420px">
+            <div class="modal-header">
+                <h3>✅ Export Complete</h3>
+                <button class="modal-close" onclick="closeExportDoneModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:24px 28px;">
+                <p style="margin-bottom:6px;color:var(--text-secondary);font-size:0.88rem;">
+                    <span id="export-done-label">File</span> exported successfully:
+                </p>
+                <p id="export-done-filename" style="font-weight:600;font-size:0.95rem;word-break:break-all;color:var(--text-primary);margin-bottom:20px;"></p>
+                <p id="export-done-prompt" style="color:var(--text-secondary);font-size:0.85rem;">File download started automatically in your browser. Click below if you wish to download it again.</p>
+            </div>
+            <div class="modal-footer" style="gap:10px;">
+                <button class="btn btn-secondary" onclick="closeExportDoneModal()">Close</button>
+                <button class="btn btn-primary" id="export-done-open-btn" onclick="openExportedFile()">📥 Download / Save File</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div id="app-container">
+        <!-- Sidebar -->
+        <nav id="sidebar" class="sidebar">
+            <button id="sidebar-toggle" class="sidebar-toggle-btn" onclick="toggleSidebar(event)">
+                <span class="toggle-icon">◀</span>
+            </button>
+            <div class="sidebar-brand">
+                <div class="brand-text">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <h1 class="brand-title">TI Studio</h1>
+                        <span class="badge" style="background:#2563eb; color:#fff; font-size:0.62rem; padding:2px 6px; border-radius:4px; font-weight:700; white-space:nowrap; flex-shrink:0;">v3.5.2 Pro</span>
+                    </div>
+                    <p class="brand-subtitle">Auditor Workspace</p>
+                </div>
+            </div>
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-nav">
+                <button id="nav-home" class="nav-btn active" onclick="navigate('home')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    </span>
+                    <span class="nav-label">Home</span>
+                </button>
+                <button id="nav-analyser" class="nav-btn" onclick="navigate('analyser')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+                    </span>
+                    <span class="nav-label">POL Analyser</span>
+                </button>
+                <button id="nav-payroll" class="nav-btn" onclick="navigate('payroll')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/><circle cx="12" cy="15" r="2"/></svg>
+                    </span>
+                    <span class="nav-label">PayRoll Analyser</span>
+                </button>
+                <button id="nav-downloader" class="nav-btn dev-only" onclick="navigate('downloader')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    </span>
+                    <span class="nav-label">POL Downloader</span>
+                </button>
+                <button id="nav-payroll-downloader" class="nav-btn dev-only" onclick="navigate('payroll_downloader')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    </span>
+                    <span class="nav-label">Payroll Downloader</span>
+                </button>
+                <button id="nav-cross-recon" class="nav-btn" onclick="navigate('cross-recon')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                    </span>
+                    <span class="nav-label">Cross-Reconciliation</span>
+                </button>
+                <button id="nav-settings" class="nav-btn" onclick="navigate('settings')">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </span>
+                    <span class="nav-label">Settings</span>
+                </button>
+                <a id="nav-admin-console" href="/admin" class="nav-btn admin-only" style="display:none; text-decoration:none;" title="Open User Management & Administration Console" target="_self">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <span class="nav-label">Manage Users</span>
+                    <span class="badge" style="background:rgba(147, 51, 234, 0.25); color:#c084fc; font-size:0.62rem; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:auto;">ADMIN</span>
+                </a>
+            </div>
+            <div class="sidebar-footer">
+                <div class="footer-info">
+                    <div id="sidebar-username" class="username-display">Auditor</div>
+                    <span class="version">v3.5.2 Pro<span class="dev-only" style="color:#10b981; font-weight:700;"> (Dev)</span></span>
+                </div>
+                <div class="sidebar-status-wrapper">
+                    <button type="button" id="workspace-status-pill" class="workspace-status-pill" onclick="openTreasuryModal()" title="Click to Switch Treasury Workspace" style="cursor:pointer;">Ready</button>
+                </div>
+                <div id="sidebar-user-controls" class="sidebar-user-controls" style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap;"></div>
+            </div>
+        </nav>
+
+        <!-- Top Bar (replaces sidebar for Analyser/Downloader) -->
+        <div id="topbar" class="topbar" style="display:none">
+            <button class="topbar-back" onclick="navigate('home')">← Back to Home</button>
+            <span class="topbar-divider"></span>
+            <span id="topbar-title" class="topbar-title" style="margin-right:8px;">POL Analyser</span>
+            <div id="analyser-stepper" class="stepper" style="display:none; overflow-x:auto; max-width:920px; scrollbar-width:none;">
+                <button type="button" class="step step-files active" onclick="navigateAnalyser('files')"><span class="step-num">1</span><span class="step-text">Files</span></button>
+                <div class="step-dot" aria-hidden="true"></div>
+                <button type="button" class="step step-preview" onclick="navigateAnalyser('preview')"><span class="step-num">2</span><span class="step-text">Preview</span></button>
+                <div class="step-dot" aria-hidden="true"></div>
+                <button type="button" class="step step-flags" onclick="navigateAnalyser('flags')"><span class="step-num">3</span><span class="step-text">Red Flags</span></button>
+                <div class="step-dot dev-only" aria-hidden="true"></div>
+                <button type="button" class="step step-epay-status dev-only" onclick="switchTab('epay_downloader')"><span class="step-num">4</span><span class="step-text">E-Pay Status</span></button>
+                <div class="step-dot dev-only" aria-hidden="true"></div>
+                <button type="button" class="step step-epay-analysis dev-only" onclick="switchTab('epay_analyser')"><span class="step-num">5</span><span class="step-text">E-Pay Analysis</span></button>
+                <div class="step-dot dev-only" aria-hidden="true"></div>
+                <button type="button" class="step step-voucher-download dev-only" onclick="switchTab('voucher_downloader')"><span class="step-num">6</span><span class="step-text">Download Voucher</span></button>
+            </div>
+            <div id="payroll-stepper" class="stepper" style="display:none; overflow-x:auto; max-width:920px; scrollbar-width:none;">
+                <button type="button" class="step step-payroll-files active" onclick="navigatePayroll('files')"><span class="step-num">1</span><span class="step-text">Files</span></button>
+                <div class="step-dot" aria-hidden="true"></div>
+                <button type="button" class="step step-payroll-preview" onclick="navigatePayroll('preview')"><span class="step-num">2</span><span class="step-text">Preview</span></button>
+                <div class="step-dot" aria-hidden="true"></div>
+                <button type="button" class="step step-payroll-analysis" onclick="navigatePayroll('analysis')"><span class="step-num">3</span><span class="step-text">Analysis</span></button>
+            </div>
+            <div id="app-tabs" class="app-tabs" style="display:none;"></div>
+
+            <!-- Right-end action buttons grouped into functional clusters -->
+            <div class="topbar-actions" style="display:flex; align-items:center; gap:8px; margin-left:auto; flex-shrink:0;">
+                <!-- Audit Cluster -->
+                <button id="btn-omni-search" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; padding:4px 8px; border-radius:6px;" onclick="openOmniSearch()" title="Omni-Search Across All Datasets (Ctrl+K)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <kbd style="background:rgba(255,255,255,0.12); padding:1px 5px; border-radius:3px; font-size:0.7rem;">Ctrl+K</kbd>
+                </button>
+                <button id="btn-analytics" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; padding:4px 10px; border-radius:6px;" onclick="openAnalyticsModal()" title="District Treasury Expenditure Analytics">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+                    <span>Analytics</span>
+                </button>
+
+                <span class="topbar-divider" style="height:20px; margin:0 4px; opacity:0.3;"></span>
+
+                <!-- Action / Reset Controls -->
+                <button id="reset-btn" class="btn-circle btn-circle-danger" style="display:none;" onclick="resetAnalyser()" title="Reset Analyser">⟳</button>
+                <button id="payroll-save-session-btn" class="btn btn-secondary btn-sm" style="display:none; font-size:0.8rem; padding:4px 10px; gap:4px; align-items:center;" onclick="openPayrollSaveSessionModal()" title="Save Current Payroll Session">💾 Save Session</button>
+                <button id="payroll-restore-session-btn" class="btn btn-secondary btn-sm" style="display:none; font-size:0.8rem; padding:4px 10px; gap:4px; align-items:center;" onclick="openPayrollRestoreSessionModal()" title="Restore Saved Payroll Session">📥 Restore Session</button>
+                <button id="payroll-reset-btn" class="btn-circle btn-circle-danger" style="display:none;" onclick="resetPayrollAnalyser()" title="Reset Analyser">⟳</button>
+
+                <!-- System Utilities Cluster -->
+                <button class="btn-circle btn-circle-secondary" onclick="openBugReportModal()" title="Report Bug / Feedback (Ctrl+Shift+B)" style="color:#f59e0b; font-size:0.95rem;">🐛</button>
+                <button class="btn-circle btn-circle-secondary" onclick="cycleTheme()" title="Cycle Theme (Ctrl+\ / F8)">🎨</button>
+                <button id="topbar-settings-btn" class="btn-circle btn-circle-secondary" onclick="navigate('settings')" title="Settings">⚙️</button>
+                                <button id="close-btn" class="btn-circle btn-circle-secondary" style="display:none;" onclick="closeApplication()" title="Close TI Studio">⏻</button>
+                <span class="topbar-divider" style="height:20px; margin:0 4px; opacity:0.3;"></span>
+                <!-- Authenticated User Profile & Session Controls (Seamless in-flow flex layout) -->
+                <div id="topbar-user-area" style="display:inline-flex; align-items:center; gap:8px;"></div>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <main id="content-area" class="content-area">
+            <div id="panel-home" class="panel active"></div>
+            <div id="panel-analyser-files" class="panel"></div>
+            <div id="panel-analyser-preview" class="panel"></div>
+            <div id="panel-analyser-flags" class="panel panel-flex-row">
+                <div id="flag-sidebar" class="flag-sidebar"></div>
+                <div id="flag-content" class="flag-content"></div>
+            </div>
+            <div id="panel-downloader" class="panel"></div>
+            <div id="panel-payroll-downloader" class="panel"></div>
+            <div id="panel-voucher-downloader" class="panel" style="padding:0; height:100%; overflow:hidden;">
+                <iframe id="voud-iframe" src="voud/index.html" loading="lazy" style="width:100%; height:100%; border:none;"></iframe>
+            </div>
+            <div id="panel-epay-downloader" class="panel"></div>
+            <!-- PANEL: E-Payment Analyser -->
+            <div id="panel-epay-analyser" class="panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h2 id="epay-analyser-title" style="color:#ff5252; margin:0; font-size:1.4rem;">🚨 E-Payment Verification Results</h2>
+                    <button class="btn btn-secondary" onclick="closeEpayAnalyser()">Close Dashboard</button>
+                </div>
+                <!-- Action row -->
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:16px; flex-shrink:0;">
+                    <button class="btn btn-primary" id="epay-btn-reanalyze" style="background:#dc2626; border-color:#b91c1c; padding:8px 16px; font-size:0.85rem;" onclick="startEpayAnalysis()">🔄 Re-Analyze</button>
+                    <button class="btn btn-secondary" id="epay-btn-check-red" style="padding:8px 16px; font-size:0.85rem;" onclick="checkOnlyRedFlags()">🔴 Check only Red flags</button>
+                    <button class="btn btn-primary dev-only" id="epay-btn-download-voucher" style="background:#2563eb; padding:8px 16px; font-size:0.85rem;" onclick="startEpayVoucherDownload()">📥 Download Voucher</button>
+                    <button class="btn btn-primary" id="epay-btn-duplicate-detection" style="background:#9c27b0; padding:8px 16px; font-size:0.85rem;" onclick="startDuplicateDetection()">🔍 Duplicate Detection</button>
+                    <div style="position:relative; display:inline-block;">
+                        <button class="btn btn-secondary export-btn" id="epay-btn-export" style="background:#16a34a; color:#ffffff; padding:8px 16px; font-size:0.85rem; border:none; font-weight:600;" onclick="toggleEpayExportMenu(event)">📊 Export ▾</button>
+                        <div id="epay-export-menu" class="dropdown-menu" style="display:none; position:absolute; top:100%; right:0; margin-top:4px; z-index:100; min-width:220px; background:var(--bg-card, #1e293b); border:1px solid var(--border-color, #334155); border-radius:6px; box-shadow:0 10px 25px rgba(0,0,0,0.5); padding:4px 0;">
+                            <label class="export-mask-toggle-row" onclick="event.stopPropagation();" title="Mask Bank Account Numbers &amp; Aadhaar in export">
+                                <span>🛡️ Mask Account / Aadhaar</span>
+                                <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+                            </label>
+                            <div class="dropdown-item" style="padding:10px 16px; cursor:pointer; font-size:0.85rem; color:var(--text-primary, #f8fafc); display:flex; align-items:center; gap:8px;" onclick="exportEpayAnalysisData('excel')">📊 Export to Excel</div>
+                            <div class="dropdown-item" style="padding:10px 16px; cursor:pointer; font-size:0.85rem; color:var(--text-color, #f8fafc); display:flex; align-items:center; gap:8px;" onclick="exportEpayAnalysisData('csv')">📄 Export to CSV</div>
+                            <div class="dropdown-item" style="padding:10px 16px; cursor:pointer; font-size:0.85rem; color:var(--text-color, #f8fafc); display:flex; align-items:center; gap:8px;" onclick="exportSelectedVoucherFolders('epay-analyser-table-container')">📂 Export Voucher Folders</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Table View container -->
+                <div id="epay-analyser-table-container" class="data-table-container" style="flex:1; overflow:hidden; min-height:200px; display:flex; flex-direction:column;">
+                    <!-- Filled dynamically -->
+                </div>
+            </div>
+            <div id="panel-payroll-files" class="panel"></div>
+            <div id="panel-payroll-preview" class="panel"></div>
+            <div id="panel-payroll-analysis" class="panel panel-flex-row">
+                <div id="payroll-flag-sidebar" class="flag-sidebar"></div>
+                <div id="payroll-flag-content" class="flag-content"></div>
+            </div>
+            <div id="panel-cross-recon" class="panel panel-flex-row" style="padding:0; overflow:hidden;"></div>
+            <div id="panel-settings" class="panel"></div>
+        </main>
+    </div>
+
+    <!-- Restore Session Modal -->
+    <div id="restore-session-modal" class="modal-overlay" style="display:none">
+        <div class="modal-content" style="max-width: 480px;">
+            <div class="modal-header">
+                <h3 style="margin:0; display:flex; align-items:center; gap:8px; color:var(--text-primary);">
+                    <span>📂</span> Previous Session Found
+                </h3>
+            </div>
+            <div style="padding: 16px 0; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5;">
+                <p id="restore-session-text" style="margin: 0;">A previously saved session was found for this treasury.</p>
+            </div>
+            <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:16px;">
+                <button class="btn btn-secondary" onclick="confirmNewSession()">✨ Start New Session</button>
+                <button class="btn btn-primary" onclick="confirmRestoreSession()" style="background:#2563eb;">📥 Restore Saved Session</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flag Settings Modal -->
+    <div id="flag-settings-modal" class="modal-overlay" style="display:none">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h3 id="flag-settings-title">Flag Settings</h3>
+                <button class="modal-close" onclick="closeFlagSettings()">✕</button>
+            </div>
+            <div id="flag-settings-body" class="modal-body"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeFlagSettings()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveFlagSettings()">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PayRoll Flag Settings Modal -->
+    <div id="payroll-flag-settings-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closePayrollFlagSettings();">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h3 id="payroll-flag-settings-title">PayRoll Flag Settings</h3>
+                <button class="modal-close" onclick="closePayrollFlagSettings()">✕</button>
+            </div>
+            <div id="payroll-flag-settings-body" class="modal-body"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closePayrollFlagSettings()">Cancel</button>
+                <button class="btn btn-primary" onclick="savePayrollFlagSettings()">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Employee Payroll Inspector Modal -->
+    <div id="payroll-inspector-modal" class="modal-overlay" style="display:none; z-index:99999;" onclick="if(event.target===this)closePayrollInspector();">
+        <div class="modal-content" style="max-width:980px; width:92%; max-height:92vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+            <div class="modal-header" style="background:var(--bg-card); border-bottom:1px solid var(--border-color); padding:16px 24px;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(37,99,235,0.15); display:flex; align-items:center; justify-content:center; font-size:1.2rem;">👤</div>
+                    <div>
+                        <h3 id="p-insp-name" style="margin:0; font-size:1.15rem; font-weight:700;">Employee Name</h3>
+                        <div id="p-insp-meta" style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">EMP Code: - · Designation: - · DDO: -</div>
+                    </div>
+                </div>
+                <button class="modal-close" onclick="closePayrollInspector()">✕</button>
+            </div>
+            <div id="payroll-inspector-body" class="modal-body" style="padding:20px 24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:20px;">
+                <!-- Dynamically populated -->
+            </div>
+            <div class="modal-footer" style="background:var(--bg-card); border-top:1px solid var(--border-color); padding:12px 24px; display:flex; justify-content:flex-end; align-items:center;">
+                <button class="btn btn-secondary btn-sm" onclick="closePayrollInspector()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shared Bank Account Detailed Transactions Modal -->
+    <div id="payroll-shared-account-modal" class="modal-overlay" style="display:none; z-index:99999;" onclick="if(event.target===this)closeSharedAccountModal();">
+        <div class="modal-content" style="max-width:1100px; width:95%; max-height:92vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+            <div class="modal-header" style="background:var(--bg-card); border-bottom:1px solid var(--border-color); padding:16px 24px;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(239,68,68,0.15); display:flex; align-items:center; justify-content:center; font-size:1.2rem;">🏦</div>
+                    <div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <h3 id="p-acc-title" style="margin:0; font-size:1.15rem; font-weight:700;">Shared Bank Account Transactions</h3>
+                            <span id="p-acc-risk-badge" class="badge badge-high-risk" style="font-size:0.72rem;">HIGH REVIEW</span>
+                        </div>
+                        <div id="p-acc-meta" style="font-size:0.8rem; color:var(--text-secondary); margin-top:3px;">Account: - · Employees: -</div>
+                    </div>
+                </div>
+                <button class="modal-close" onclick="closeSharedAccountModal()">✕</button>
+            </div>
+            <div id="payroll-shared-account-body" class="modal-body" style="padding:18px 24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:14px;">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="modal-footer" style="background:var(--bg-card); border-top:1px solid var(--border-color); padding:12px 24px; display:flex; justify-content:space-between; align-items:center;">
+                <button class="btn btn-secondary btn-sm" onclick="exportSharedAccountTransactions()">📊 Export Transactions (CSV)</button>
+                <button class="btn btn-secondary btn-sm" onclick="closeSharedAccountModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manpower Designation Working Strength Modal (Check 11 Drilldown) -->
+    <div id="payroll-manpower-modal" class="modal-overlay" style="display:none; z-index:99999;" onclick="if(event.target===this)closeManpowerModal();">
+        <div class="modal-content" style="max-width:1050px; width:94%; max-height:92vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+            <div class="modal-header" style="background:var(--bg-card); border-bottom:1px solid var(--border-color); padding:16px 24px;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(37,99,235,0.15); display:flex; align-items:center; justify-content:center; font-size:1.2rem;">👥</div>
+                    <div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <h3 id="p-manpower-title" style="margin:0; font-size:1.15rem; font-weight:700;">Working Staff Details</h3>
+                            <span id="p-manpower-badge" class="badge badge-high-risk" style="font-size:0.72rem;">EXCESS CADRE</span>
+                        </div>
+                        <div id="p-manpower-meta" style="font-size:0.8rem; color:var(--text-secondary); margin-top:3px;">Designation: - · FY: -</div>
+                    </div>
+                </div>
+                <button class="modal-close" onclick="closeManpowerModal()">✕</button>
+            </div>
+            <div id="payroll-manpower-body" class="modal-body" style="padding:18px 24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:14px;">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="modal-footer" style="background:var(--bg-card); border-top:1px solid var(--border-color); padding:12px 24px; display:flex; justify-content:space-between; align-items:center;">
+                <button class="btn btn-secondary btn-sm" onclick="exportManpowerEmployees()">📊 Export Staff (CSV)</button>
+                <button class="btn btn-secondary btn-sm" onclick="closeManpowerModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PayRoll Save Session Modal -->
+    <div id="payroll-save-session-modal" class="modal-overlay" style="display:none; z-index:99999;" onclick="if(event.target===this)closePayrollSaveSessionModal();">
+        <div class="modal-content" style="max-width:440px; border-radius:10px;">
+            <div class="modal-header">
+                <h3 style="margin:0; font-size:1.1rem; display:flex; align-items:center; gap:8px;">💾 Save Payroll Session</h3>
+                <button class="modal-close" onclick="closePayrollSaveSessionModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px; display:flex; flex-direction:column; gap:14px;">
+                <div>
+                    <label class="form-label" style="font-size:0.82rem; font-weight:600; margin-bottom:6px; display:block;">Session Name</label>
+                    <input type="text" id="payroll-session-name-input" class="form-control" placeholder="e.g. Bhopal_Payroll_FY24" style="width:100%; font-size:0.9rem;" />
+                </div>
+                <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.4;">
+                    Saves the active merged dataset, custom settings, and all computed check results for quick restoration anytime.
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-secondary" onclick="closePayrollSaveSessionModal()">Cancel</button>
+                <button class="btn btn-primary" style="background:#2563eb;" onclick="confirmSavePayrollSession()">Save Session</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PayRoll Restore Session Modal -->
+    <div id="payroll-restore-session-modal" class="modal-overlay" style="display:none; z-index:99999;" onclick="if(event.target===this)closePayrollRestoreSessionModal();">
+        <div class="modal-content modal-wide" style="max-width:580px; border-radius:10px;">
+            <div class="modal-header">
+                <h3 style="margin:0; font-size:1.1rem; display:flex; align-items:center; gap:8px;">📥 Restore Payroll Session</h3>
+                <button class="modal-close" onclick="closePayrollRestoreSessionModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:16px 20px; max-height:360px; overflow-y:auto;" id="payroll-restore-session-list">
+                <div style="padding:20px; text-align:center; color:var(--text-muted);">Loading saved sessions...</div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-secondary" onclick="closePayrollRestoreSessionModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VLC Flag Settings Modal -->
+    <div id="vlc-flag-settings-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="vlc-flag-settings-title" style="display:none">
+        <div class="modal-content modal-wide" style="max-width:560px;">
+            <div class="modal-header">
+                <h3 id="vlc-flag-settings-title">VLC Flag 21 Settings</h3>
+                <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeVlcFlagSettings()">✕</button>
+            </div>
+            <div id="vlc-flag-settings-body" class="modal-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeVlcFlagSettings()">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveVlcFlagSettings()">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multiple Bills Modal -->
+    <div id="bill-types-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="bill-types-modal-title" style="display:none">
+        <div class="modal-content" style="width:450px">
+            <div class="modal-header">
+                <h3 id="bill-types-modal-title">Multiple Bills in Same Account</h3>
+                <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeBillTypesModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-secondary" style="font-size:0.87rem; margin-bottom:16px;">
+                    Select any two bill types to identify accounts that have transactions under both categories:
+                </p>
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <label for="modal-bill-type-1" style="font-size:0.8rem; font-weight:600; color:var(--text-secondary);">First Bill Type</label>
+                        <select id="modal-bill-type-1" class="form-control" style="width:100%; border:1px solid var(--border-color); background:var(--bg-elevated); color:var(--text-primary); padding:6px 10px; border-radius:6px; font-size:0.87rem;"></select>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <label for="modal-bill-type-2" style="font-size:0.8rem; font-weight:600; color:var(--text-secondary);">Second Bill Type</label>
+                        <select id="modal-bill-type-2" class="form-control" style="width:100%; border:1px solid var(--border-color); background:var(--bg-elevated); color:var(--text-primary); padding:6px 10px; border-radius:6px; font-size:0.87rem;"></select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                <button type="button" class="btn btn-secondary" onclick="closeBillTypesModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="confirmBillTypesModal()">Run Analysis</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Skipped Files Modal -->
+    <div id="skipped-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this) closeSkippedModal()">
+        <div class="modal-content" style="width:520px">
+            <div class="modal-header">
+                <h3>⚠ Skipped Files</h3>
+                <button class="modal-close" type="button" onclick="closeSkippedModal()">✕</button>
+            </div>
+            <div id="skipped-body" class="modal-body"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" onclick="closeSkippedModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Rule Modal (Zero-Code Visual Builder) -->
+    <div id="custom-rule-modal" class="modal-overlay" style="display:none">
+        <div class="modal-content modal-wide" style="max-width:780px; width:95%;">
+            <div class="modal-header">
+                <h3 id="custom-rule-modal-title">🛠️ Define Custom Audit Check</h3>
+                <button class="modal-close" onclick="closeCustomRuleModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:20px; max-height:calc(85vh - 120px); overflow-y:auto;">
+                <input type="hidden" id="custom-rule-id" value="">
+                
+                <!-- Basic Metadata Row -->
+                <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px; margin-bottom:14px;">
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Check Name / Rule Title <span style="color:var(--danger)">*</span></label>
+                        <input type="text" id="custom-rule-name" class="form-control" style="width:100%;" placeholder="e.g. Transactions Exceeding 10 Lakhs, Sunday Payments, etc.">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Risk Severity</label>
+                        <select id="custom-rule-risk" class="form-control" style="width:100%;">
+                            <option value="HIGH">🔴 High Risk</option>
+                            <option value="MEDIUM" selected>🟡 Medium Risk</option>
+                            <option value="LOW">🔵 Low Risk</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:16px;">
+                    <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Audit Objective / Observation Note</label>
+                    <textarea id="custom-rule-desc" class="form-control" rows="2" style="width:100%; resize:vertical;" placeholder="Describe what anomaly this rule detects and the audit implication..."></textarea>
+                </div>
+
+                <!-- Rule Mode Switcher Tabs -->
+                <div style="display:flex; gap:10px; border-bottom:1px solid var(--border-color); margin-bottom:16px; padding-bottom:2px;">
+                    <button type="button" id="custom-rule-tab-btn-visual" class="btn btn-secondary btn-sm active" onclick="setCustomRuleEditorMode('visual')" style="font-size:12px; font-weight:700; padding:6px 14px; border-radius:6px 6px 0 0; background:var(--bg-secondary); border-bottom:none;">
+                        🎯 Visual Builder (Zero-Code)
+                    </button>
+                    <button type="button" id="custom-rule-tab-btn-python" class="btn btn-secondary btn-sm" onclick="setCustomRuleEditorMode('python')" style="font-size:12px; font-weight:700; padding:6px 14px; border-radius:6px 6px 0 0; background:transparent; border-bottom:none;">
+                        🐍 Python Script Rule
+                    </button>
+                </div>
+
+                <!-- Visual Rule Builder Section -->
+                <div id="custom-rule-visual-mode-section">
+                    <div style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:10px; padding:16px; margin-bottom:16px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span style="font-size:13px; font-weight:700; color:var(--text-primary);">🎯 Rule Criteria</span>
+                                <span style="font-size:11px; color:var(--text-muted);">(Point &amp; click — no coding required)</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-secondary);">
+                                <span>Flag records matching:</span>
+                                <select id="custom-rule-match-mode" class="form-control" style="font-size:11px; padding:3px 8px; height:28px;" onchange="onCriteriaChanged()">
+                                    <option value="AND" selected>ALL conditions (AND)</option>
+                                    <option value="OR">ANY condition (OR)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Criteria Rows Container -->
+                        <div id="custom-rule-criteria-container" style="display:flex; flex-direction:column; gap:10px;">
+                            <!-- Injected dynamically by renderVisualCriteriaRows() -->
+                        </div>
+
+                        <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="addVisualCriteriaRow()" style="font-size:12px; font-weight:600; padding:5px 12px;">
+                                ➕ Add Another Condition
+                            </button>
+                            <span id="custom-rule-active-summary" style="font-size:11px; color:var(--accent); font-style:italic;"></span>
+                        </div>
+                    </div>
+
+                    <!-- Optional Collapsible Advanced / SQL view -->
+                    <details style="margin-bottom:14px; background:rgba(0,0,0,0.15); border:1px dashed var(--border-color); border-radius:8px; padding:8px 12px;">
+                        <summary style="font-size:11px; color:var(--text-muted); cursor:pointer; user-select:none; font-weight:600;">
+                            ⚙️ Advanced: Inspect Generated SQL Expression (Optional)
+                        </summary>
+                        <div style="margin-top:8px;">
+                            <textarea id="custom-rule-condition" class="form-control" rows="2" style="width:100%; font-family:var(--font-mono, monospace); font-size:12px; opacity:0.9;" placeholder="Generated SQL condition appears here..."></textarea>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- Python Script Rule Builder Section -->
+                <div id="custom-rule-python-mode-section" style="display:none; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:10px; padding:16px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                        <div>
+                            <span style="font-size:13px; font-weight:700; color:var(--text-primary);">🐍 Python Audit Script</span>
+                            <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Custom pandas/numpy check logic. Global exclusions are enforced automatically.</div>
+                        </div>
+                        <!-- Snippets / Quick Templates Dropdown -->
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-size:11.5px; color:var(--text-secondary);">Template:</span>
+                            <select id="custom-rule-py-template" class="form-control" style="font-size:11px; padding:3px 8px; height:28px;" onchange="insertPythonRuleTemplate(this.value)">
+                                <option value="">-- Insert Starter Snippet --</option>
+                                <option value="high_val">High Value Disbursals (> 10 Lakhs)</option>
+                                <option value="weekend">Weekend / Sunday Payments</option>
+                                <option value="tender_split">Tender Splitting Range (48K - 50K)</option>
+                                <option value="party_keyword">Keyword Regex Hunter in Party Name</option>
+                                <option value="duplicate_acc">Repetitive Exact Amount to Same Account</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Python Code Textarea -->
+                    <textarea id="custom-rule-python-code" class="form-control" style="width:100%; height:200px; font-family:Consolas, 'Courier New', monospace; font-size:12px; line-height:1.45; background:#090d16; color:#38bdf8; border:1px solid var(--border-color); border-radius:6px; padding:12px; resize:vertical; outline:none;" placeholder="def audit_check(df):&#10;    # Write custom python audit logic here&#10;    flagged = df[df['Amount_Paid'] >= 1000000].copy()&#10;    return flagged"></textarea>
+                    
+                    <div style="margin-top:8px; font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center;">
+                        <span>💡 Define <code>def audit_check(df):</code> returning filtered DataFrame, or assign <code>result_df = ...</code></span>
+                        <span style="color:#10b981;">✓ pd, np, re, datetime available</span>
+                    </div>
+
+                    <!-- Collapsible Python Scripting Guide & Reference -->
+                    <details style="margin-top:12px; background:rgba(15,23,42,0.6); border:1px solid rgba(56,189,248,0.25); border-radius:8px; padding:10px 14px;">
+                        <summary style="font-size:12px; font-weight:700; color:#38bdf8; cursor:pointer; user-select:none; display:flex; align-items:center; gap:6px;">
+                            <span>📖</span> Python Scripting Guide, Column Dictionary &amp; Examples (Click to Expand)
+                        </summary>
+                        <div style="margin-top:10px; font-size:11.5px; color:var(--text-secondary); line-height:1.6; display:flex; flex-direction:column; gap:10px;">
+                            <div>
+                                <strong style="color:var(--text-primary);">1. How the Function Works:</strong>
+                                <div>Your code must declare <code>def audit_check(df):</code> which receives the active dataset as a pandas DataFrame <code>df</code>, and must <code>return flagged</code> containing only the anomaly rows you want to highlight. Alternatively, you can assign <code>result_df = df[...]</code>.</div>
+                            </div>
+                            <div>
+                                <strong style="color:var(--text-primary);">2. Available Columns in <code>df</code>:</strong>
+                                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:6px; margin-top:4px; font-family:var(--font-mono, monospace); font-size:11px;">
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Amount_Paid</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Date_of_Payment</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Account_Number</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Party_Name</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Party_Code</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Bill_Type</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">DDO_Code</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Voucher_Number</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#38bdf8;">Major_Head</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#a78bfa;">VLC_DHCD (Detail Head)</code>
+                                    <code style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; color:#a78bfa;">VLC_SHCD (Scheme Head)</code>
+                                </div>
+                            </div>
+                            <div>
+                                <strong style="color:var(--text-primary);">3. Quick Code Examples:</strong>
+                                <ul style="margin:4px 0 0 16px; padding:0; display:flex; flex-direction:column; gap:4px;">
+                                    <li><strong>Amount Filter:</strong> <code>flagged = df[pd.to_numeric(df['Amount_Paid'], errors='coerce') >= 1000000].copy()</code></li>
+                                    <li><strong>Sunday Check:</strong> <code>flagged = df[pd.to_datetime(df['Date_of_Payment'], errors='coerce', dayfirst=True).dt.dayofweek == 6].copy()</code></li>
+                                    <li><strong>Keyword Match:</strong> <code>flagged = df[df['Party_Name'].str.contains(r'(SELF|CASH)', case=False, na=False)].copy()</code></li>
+                                </ul>
+                            </div>
+                            <div>
+                                <strong style="color:var(--text-primary);">4. Automatic Exclusions:</strong>
+                                <div>Institutional payees (Electricity, BSNL, LIC, Municipal Corp) configured in Global Settings are <strong>automatically excluded</strong> from your results to protect against false positives.</div>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- Live Test & Preview Action Row -->
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                    <button type="button" class="btn btn-secondary" style="font-size:12px; padding:6px 14px; font-weight:600;" onclick="testCustomRuleCondition()">
+                        ⚡ Test Rule &amp; Preview Matches
+                    </button>
+                    <div id="custom-rule-test-status" style="font-size:12px; font-weight:500;"></div>
+                </div>
+
+                <!-- Preview Table Container -->
+                <div id="custom-rule-preview-box" style="display:none; background:var(--bg-card); border:1px solid var(--border-color); border-radius:8px; padding:12px; margin-top:8px;">
+                    <div id="custom-rule-preview-summary" style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-primary);"></div>
+                    <div id="custom-rule-preview-table" style="max-height:170px; overflow:auto; font-size:11px;"></div>
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:space-between;">
+                <div>
+                    <button id="custom-rule-delete-btn" class="btn btn-danger" style="display:none;" onclick="deleteActiveCustomRule()">🗑️ Delete Rule</button>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-secondary" onclick="closeCustomRuleModal()">Cancel</button>
+                    <button class="btn btn-primary" onclick="saveCustomRuleFromModal()">💾 Save &amp; Apply Rule</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Menu -->
+    <div id="export-menu" class="dropdown-menu" style="display:none">
+        <label class="export-mask-toggle-row" onclick="event.stopPropagation();" title="Mask Bank Account Numbers &amp; Aadhaar in export">
+            <span>🛡️ Mask Account / Aadhaar</span>
+            <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+        </label>
+        <button onclick="exportData('excel')">📗 Export to Excel (.xlsx)</button>
+        <button onclick="exportData('csv')">📄 Export to CSV (Zip)</button>
+        <button onclick="exportData('parquet')">⚡ Export to Parquet (85% Smaller & Fast)</button>
+        <button onclick="exportSelectedVoucherFolders()">📂 Export Voucher Folders</button>
+    </div>
+
+    <!-- VLC Export Menu -->
+    <div id="vlc-export-menu" class="dropdown-menu" style="display:none">
+        <label class="export-mask-toggle-row" onclick="event.stopPropagation();" title="Mask Bank Account Numbers &amp; Aadhaar in export">
+            <span>🛡️ Mask Account / Aadhaar</span>
+            <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+        </label>
+        <button onclick="exportVlcFlagData('excel')">📗 Export to Excel</button>
+        <button onclick="exportVlcFlagData('csv')">📄 Export to CSV (Zip)</button>
+    </div>
+
+    <!-- Payroll Export Menu -->
+    <div id="payroll-export-menu" class="dropdown-menu" style="display:none">
+        <label class="export-mask-toggle-row" onclick="event.stopPropagation();" title="Mask Bank Account Numbers &amp; Aadhaar in export">
+            <span>🛡️ Mask Account / Aadhaar</span>
+            <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+        </label>
+        <button onclick="exportPayrollMergedData('excel')">📗 Export to Excel (.xlsx)</button>
+        <button onclick="exportPayrollMergedData('csv')">📄 Export to CSV (.csv)</button>
+    </div>
+
+    <!-- Payroll Check Export Menu -->
+    <div id="payroll-check-export-menu" class="dropdown-menu" style="display:none; position:fixed; z-index:9999;">
+        <label class="export-mask-toggle-row" onclick="event.stopPropagation();" title="Mask Bank Account Numbers &amp; Aadhaar in export">
+            <span>🛡️ Mask Account / Aadhaar</span>
+            <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+        </label>
+        <button onclick="exportPayrollCurrentTable('excel')">📗 Export Current Table (Excel)</button>
+        <button onclick="exportPayrollCurrentTable('csv')">📄 Export Current Table (CSV)</button>
+        <div style="height:1px; background:var(--border-color); margin:4px 0;"></div>
+        <button onclick="exportPayrollFullReport()" style="color:var(--accent); font-weight:600;">📑 Export Full Audit Workbook</button>
+        <button onclick="exportAllPayrollReportsZip()" style="color:var(--text-secondary); font-weight:600;">📦 Export All Checks (ZIP)</button>
+        <button class="dev-only" onclick="exportPayrollFullReport(true)" style="color:#d97706;">🔓 Force Unmasked Bank Accounts</button>
+    </div>
+
+    <!-- Developer PIN Verification Modal -->
+    <div id="dev-pin-modal" class="modal-overlay" style="display:none; z-index:99999;">
+        <div class="modal-content" style="width:400px; text-align:center;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="display:flex; align-items:center; gap:8px; font-size:1.1rem; margin:0;">
+                    <span>🔒</span> Developer Verification
+                </h3>
+                <button class="modal-close" onclick="closeDevPinModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:22px 16px 14px;">
+                <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.45;">
+                    Enter the Developer Security PIN to unlock downloader modules (Voucher Downloader, POL Downloader, and E-Payment Downloader).
+                </p>
+                <div style="display:flex; justify-content:center; margin-bottom:10px;">
+                    <input type="password" id="dev-pin-input" maxlength="10" placeholder="••••" 
+                           style="width:170px; font-size:1.5rem; letter-spacing:8px; text-align:center; padding:8px 14px; border:2px solid var(--border-color); border-radius:10px; background:var(--bg-elevated); color:var(--text-primary); outline:none; transition:border-color 0.2s, box-shadow 0.2s;"
+                           onfocus="this.style.borderColor='var(--accent)'"
+                           onblur="this.style.borderColor='var(--border-color)'"
+                           onkeydown="if(event.key==='Enter')verifyDevPin();if(event.key==='Escape')closeDevPinModal();" />
+                </div>
+                <div id="dev-pin-error" style="color:#ef4444; font-size:0.82rem; min-height:20px; font-weight:600; transition:opacity 0.2s;"></div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-secondary" onclick="closeDevPinModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="verifyDevPin()">Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Developer Mode Active / Lock Modal -->
+    <div id="dev-active-modal" class="modal-overlay" style="display:none; z-index:99999;">
+        <div class="modal-content" style="width:400px; text-align:center;">
+            <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="display:flex; align-items:center; gap:8px; font-size:1.1rem; color:#10b981; margin:0;">
+                    <span>✨</span> Developer Mode Active
+                </h3>
+                <button class="modal-close" onclick="closeDevActiveModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:22px 16px 14px;">
+                <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:10px; line-height:1.45;">
+                    All downloader tools are currently unlocked and accessible.
+                </p>
+                <p style="font-size:0.82rem; color:var(--text-muted); line-height:1.4;">
+                    Would you like to lock Developer Mode and hide the downloader modules?
+                </p>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-secondary" onclick="closeDevActiveModal()">Keep Active</button>
+                <button class="btn btn-danger" style="background:#ef4444; color:#fff;" onclick="lockDevMode()">🔒 Lock &amp; Hide</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Party Exclusion Quick-Add Modal -->
+    <div id="modal-exclude-party" class="modal-overlay" style="display:none; z-index:10001;">
+        <div class="modal-content" style="max-width:540px; border-radius:12px; border:1px solid var(--border-color); background:var(--bg-secondary);">
+            <div class="modal-header" style="border-bottom:1px solid var(--border-color); padding:14px 18px;">
+                <h3 style="margin:0; font-size:1.05rem; display:flex; align-items:center; gap:8px;">
+                    🚫 Add to Party Exclusion List
+                </h3>
+                <button class="modal-close" onclick="closeExcludePartyModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:16px 18px;">
+                <p style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:12px; line-height:1.5;">
+                    The following party/beneficiary names will be added to the exclusion database. Accounts and transactions matching these names will be omitted across all audit checks.
+                </p>
+                <div id="exclude-party-tags" class="excl-tags-container" style="min-height:70px; max-height:180px; overflow-y:auto; margin-bottom:14px; padding:10px; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-card);"></div>
+                <div class="form-row" style="gap:8px; margin-bottom:10px;">
+                    <input type="text" id="exclude-party-manual-inp" placeholder="Type an additional party name / keyword..." onkeydown="if(event.key==='Enter'){event.preventDefault();addManualExcludePartyTag();}" style="flex:1; font-size:0.84rem;" />
+                    <button class="btn btn-secondary" onclick="addManualExcludePartyTag()" style="min-width:70px; font-size:0.82rem;">+ Add</button>
+                </div>
+                <p style="font-size:0.77rem; color:var(--text-muted); margin:0;">
+                    💡 Tip: Click the ✕ on any tag above to remove it before saving.
+                </p>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:12px 18px; border-top:1px solid var(--border-color);">
+                <button class="btn btn-secondary" onclick="closeExcludePartyModal()">Cancel</button>
+                <button class="btn btn-danger" id="btn-confirm-exclude-party" style="background:#dc2626; border-color:#b91c1c; color:#fff;" onclick="confirmAppendPartyExclusions()">💾 Add &amp; Refresh Results</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Selection Action Dock -->
+    <div id="table-selection-dock" class="selection-dock" style="display:none;">
+        <div class="dock-info">
+            <span style="font-size:1rem;">📌</span>
+            <span><span id="dock-selected-count" class="dock-count">0</span> <span id="dock-selected-label">vouchers selected</span></span>
+            <span style="color:var(--border-color); margin: 0 4px;">|</span>
+            <span>(<span id="dock-selected-sum" class="dock-amount">₹ 0.00</span>)</span>
+        </div>
+        <div class="dock-actions">
+            <label class="export-mask-pill" title="Mask Bank Account Numbers &amp; Aadhaar in export">
+                <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+                <span>🛡️ Mask A/c</span>
+            </label>
+            <button class="btn btn-sm btn-primary" onclick="exportSelectedRows()" title="Export selected vouchers to Excel" style="display:flex; align-items:center; gap:5px; font-size:0.75rem; padding:4px 12px; border-radius:20px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                Export Selected
+            </button>
+            <button class="btn btn-sm" onclick="addSelectedToPartyExclusion()" title="Add selected party/beneficiary names to Global Party Exclusion List" style="background:#b91c1c; color:#fff; border:none; display:flex; align-items:center; gap:5px; font-size:0.75rem; padding:4px 12px; border-radius:20px; font-weight:600; cursor:pointer;">
+                🚫 Exclude Party
+            </button>
+            <button class="btn btn-sm" onclick="exportSelectedVoucherFolders()" title="Export downloaded voucher files and folders for selected records" style="background:#059669; color:#fff; border:none; display:flex; align-items:center; gap:5px; font-size:0.75rem; padding:4px 12px; border-radius:20px; font-weight:600; cursor:pointer;">
+                📂 Export Vouchers
+            </button>
+            <button class="btn btn-sm btn-secondary dev-only" onclick="startEpayDownload()" title="Check E-Payment Status for selected vouchers" style="font-size:0.75rem; padding:4px 10px; border-radius:20px;">
+                📋 E-Pay Status
+            </button>
+            <button class="btn btn-sm btn-primary dev-only" onclick="startEpayAnalysis()" title="Run E-Payment Verification Analysis" style="background:#dc2626; border-color:#b91c1c; color:#fff; font-size:0.75rem; padding:4px 10px; border-radius:20px;">
+                🚨 E-Payment Analysis
+            </button>
+            <button class="btn btn-sm btn-primary dev-only" onclick="startVoucherDownload()" title="Download selected vouchers" style="background:#2563eb; font-size:0.75rem; padding:4px 10px; border-radius:20px;">
+                📥 Download Voucher
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="clearAllTableSelections()" title="Clear selection" style="font-size:0.75rem; padding:4px 10px; border-radius:20px;">
+                ✕ Clear
+            </button>
+            <button class="btn btn-sm" onclick="hideSelectionDock()" title="Close Dock" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:0.9rem; padding:2px 6px;">✕</button>
+        </div>
+    </div>
+
+    <!-- Pillar 2: Split-Pane Inspector Drawer -->
+    <aside id="split-pane-inspector" class="split-pane-inspector">
+        <div class="inspector-header">
+            <div class="inspector-title-group">
+                <span style="font-size:1.15rem;">🔍</span>
+                <h4 class="inspector-title" id="inspector-title">Voucher Inspector</h4>
+            </div>
+            <button class="inspector-close-btn" onclick="closeInspector()" title="Close (Esc)">✕</button>
+        </div>
+        <div class="inspector-body" id="inspector-body">
+            <div class="inspector-section">
+                <div class="inspector-section-title">⚡ Quick Status</div>
+                <div id="inspector-status-badge" style="margin-bottom:8px;"></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Voucher No</span><span class="inspector-kv-val" id="insp-voucherno">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Gross Amount</span><span class="inspector-kv-val" id="insp-amount" style="color:var(--success);">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Beneficiary</span><span class="inspector-kv-val" id="insp-benf">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Account No</span><span class="inspector-kv-val" id="insp-acc">-</span></div>
+            </div>
+
+            <!-- FORENSIC AUDIT SIGNALS (DECISION SUPPORT ONLY - STRICT HUMAN DISCRETION) -->
+            <div class="inspector-section" id="insp-ai-card" style="border: 1px solid #334155; background: rgba(30, 41, 59, 0.4); border-radius: 8px; padding: 12px; margin: 12px 0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-size:0.75rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">Forensic Risk Indicators</span>
+                    <span id="insp-ai-badge" style="font-size:0.7rem; font-weight:700; padding:2px 7px; border-radius:4px; background:rgba(59,130,246,0.15); color:#60a5fa;">Evaluating...</span>
+                </div>
+                
+                <!-- Evidentiary Risk Clues -->
+                <div id="insp-ai-reason" style="font-size:0.8rem; color:#cbd5e1; line-height:1.45; margin-bottom:12px; white-space:pre-line;">
+                    Evaluating transaction parameters against treasury baselines...
+                </div>
+                
+                <!-- Human Decision Buttons (Auditor Discretion Only) -->
+                <div style="display:flex; gap:8px;">
+                    <button id="btn-ai-para" class="btn btn-sm" onclick="markFeedbackAction('CONFIRMED_PARA')" style="flex:1; background:#16a34a; color:#fff; font-weight:600; font-size:0.76rem; border:none; padding:8px 10px; border-radius:4px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;" title="Auditor records this finding in the official draft para annexure">
+                        📌 Confirm Para
+                    </button>
+                    <button id="btn-ai-dismiss" class="btn btn-sm" onclick="markFeedbackAction('FALSE_POSITIVE')" style="flex:1; background:#334155; color:#cbd5e1; font-weight:500; font-size:0.76rem; border:1px solid #475569; padding:8px 10px; border-radius:4px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;" title="Auditor clears this voucher as legitimate institutional spend">
+                        ✕ False Positive
+                    </button>
+                </div>
+            </div>
+
+            <div class="inspector-section">
+                <div class="inspector-section-title">🏛️ Treasury & DDO Metadata</div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Treasury</span><span class="inspector-kv-val" id="insp-treasury">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">DDO Code</span><span class="inspector-kv-val" id="insp-ddo">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Major Head</span><span class="inspector-kv-val" id="insp-mh">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Bill Type</span><span class="inspector-kv-val" id="insp-billtype">-</span></div>
+                <div class="inspector-kv-row"><span class="inspector-kv-key">Voucher Date</span><span class="inspector-kv-val" id="insp-date">-</span></div>
+            </div>
+            <div class="inspector-section" id="insp-all-fields-sec">
+                <div class="inspector-section-title">📋 Complete Record Attributes</div>
+                <div id="inspector-all-fields"></div>
+            </div>
+        </div>
+        <div class="inspector-footer" style="padding:10px 14px; border-top:1px solid var(--border-color, #334155); background:var(--bg-card, #0f172a); display:flex; gap:8px; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <button class="btn btn-sm btn-secondary" onclick="exportDraftParaAnnexure()" style="font-size:0.75rem; padding:6px 10px;" title="Export Excel Annexure of all confirmed findings">📥 Annexure</button>
+                <label class="export-mask-pill" title="Mask Bank Account Numbers &amp; Aadhaar in Annexure export">
+                    <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+                    <span>🛡️ Mask A/c</span>
+                </label>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button class="btn btn-sm btn-secondary" onclick="copyInspectorData()" style="font-size:0.75rem; padding:6px 10px;">📋 Copy JSON</button>
+                <button class="btn btn-sm btn-primary" onclick="filterBySelectedAccount()" style="font-size:0.75rem; padding:6px 12px;">🔍 Filter Account</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Pillar 2: Non-Blocking Bottom Task Status Dock -->
+    <div id="task-status-dock" class="task-status-dock" style="display:none;">
+        <div class="dock-task-indicator">
+            <span class="dock-pulse-dot"></span>
+            <span id="dock-task-title" class="dock-task-title">Running background task...</span>
+        </div>
+        <div class="dock-task-progress-wrap">
+            <div id="dock-task-bar-fill" class="dock-task-bar-fill" style="width:0%;"></div>
+        </div>
+        <span id="dock-task-percent" class="dock-task-percent">0%</span>
+        <button class="dock-task-cancel-btn" onclick="cancelCurrentTask()" title="Cancel">✕</button>
+    </div>
+
+    <!-- Pillar 2: Keyboard Shortcuts Modal -->
+    <div id="shortcuts-modal" class="modal-overlay" style="display:none; z-index:99999;">
+        <div class="modal-content" style="width:480px;">
+            <div class="modal-header">
+                <h3 style="display:flex; align-items:center; gap:8px; font-size:1.1rem;">
+                    <span>⌨️</span> Keyboard Shortcuts
+                </h3>
+                <button class="modal-close" onclick="closeShortcutsModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:18px 24px;">
+                <div style="display:grid; grid-template-columns:1fr auto; row-gap:12px; font-size:0.85rem;">
+                    <span style="color:var(--text-secondary);">Cycle Themes (Dark / Light / Paper)</span>
+                    <kbd style="background:var(--bg-elevated); padding:3px 8px; border-radius:4px; border:1px solid var(--border-color); font-family:monospace; font-weight:600;">Ctrl + \ / F8</kbd>
+                    
+                    <span style="color:var(--text-secondary);">Open / Close Split-Pane Inspector</span>
+                    <kbd style="background:var(--bg-elevated); padding:3px 8px; border-radius:4px; border:1px solid var(--border-color); font-family:monospace; font-weight:600;">Space</kbd>
+
+                    <span style="color:var(--text-secondary);">Multi-Column Sorting (up to 3 levels)</span>
+                    <kbd style="background:var(--bg-elevated); padding:3px 8px; border-radius:4px; border:1px solid var(--border-color); font-family:monospace; font-weight:600;">Shift + Click Header</kbd>
+
+                    <span style="color:var(--text-secondary);">Dismiss Modals / Close Inspector</span>
+                    <kbd style="background:var(--bg-elevated); padding:3px 8px; border-radius:4px; border:1px solid var(--border-color); font-family:monospace; font-weight:600;">Escape</kbd>
+
+                    <span style="color:var(--text-secondary);">Show Shortcuts Cheatsheet</span>
+                    <kbd style="background:var(--bg-elevated); padding:3px 8px; border-radius:4px; border:1px solid var(--border-color); font-family:monospace; font-weight:600;">? or Ctrl + /</kbd>
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end;">
+                <button class="btn btn-primary" onclick="closeShortcutsModal()">Got it</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Online Auto-Update Modal -->
+    <div id="update-modal" class="modal-overlay" style="display:none; z-index:999999;">
+        <div class="modal-content" style="width:520px; max-width:90vw;">
+            <div class="modal-header">
+                <h3 id="update-modal-title" style="display:flex; align-items:center; gap:8px; font-size:1.15rem; color:var(--text-primary);">
+                    🚀 Update Available
+                </h3>
+                <button class="modal-close" onclick="closeUpdateModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding:20px 24px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; padding:10px 14px; background:var(--bg-secondary); border-radius:6px; font-size:0.85rem;">
+                    <div>
+                        <span style="color:var(--text-secondary);">Current Version:</span>
+                        <strong id="update-modal-cur-ver" style="margin-left:6px; color:var(--text-primary);">v3.5.1</strong>
+                    </div>
+                    <div>➔</div>
+                    <div>
+                        <span style="color:var(--text-secondary);">New Version:</span>
+                        <strong id="update-modal-new-ver" style="margin-left:6px; color:var(--primary, #3b82f6);">v3.5.1</strong>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:14px;">
+                    <div style="font-weight:600; font-size:0.85rem; margin-bottom:6px; color:var(--text-primary);">Release Notes:</div>
+                    <div id="update-modal-notes" style="max-height:160px; overflow-y:auto; font-size:0.82rem; color:var(--text-secondary); background:var(--bg-card); padding:10px 14px; border:1px solid var(--border-color); border-radius:6px;">
+                    </div>
+                </div>
+
+                <!-- Progress Section -->
+                <div id="update-modal-progress" style="display:none; margin-top:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; margin-bottom:6px;">
+                        <span id="update-progress-status" style="color:var(--text-secondary);">Downloading update...</span>
+                        <span id="update-progress-percent" style="font-weight:600; color:var(--primary, #3b82f6);">0%</span>
+                    </div>
+                    <div style="height:8px; background:var(--bg-secondary); border-radius:4px; overflow:hidden; border:1px solid var(--border-color);">
+                        <div id="update-progress-bar" style="height:100%; width:0%; background:linear-gradient(90deg, #2563eb, #7c3aed); border-radius:4px; transition:width 0.2s ease;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+                <button id="btn-update-later" class="btn btn-secondary" onclick="closeUpdateModal()">Remind Me Later</button>
+                <button id="btn-start-update" class="btn btn-primary" onclick="startUpdateDownload()" style="background:linear-gradient(135deg, #2563eb, #7c3aed); font-weight:600;">⚡ Update Now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bug Reporting & Feedback Modal -->
+    <div id="bug-report-modal" class="modal-overlay" style="display:none; z-index:999999;">
+        <div class="modal-content" style="width:680px; max-width:94vw; max-height:92vh; display:flex; flex-direction:column; background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.6); overflow:hidden;">
+            <!-- Header -->
+            <div class="modal-header" style="padding:14px 20px; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; background:var(--bg-secondary);">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="width:34px; height:34px; border-radius:8px; background:rgba(245,158,11,0.15); display:flex; align-items:center; justify-content:center; font-size:1.2rem; color:#f59e0b;">🐛</div>
+                    <div>
+                        <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--text-primary);">Report Bug / Issue &amp; Feedback</h3>
+                        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Submit feedback directly to developers or export an offline diagnostic bundle</div>
+                    </div>
+                </div>
+                <button class="modal-close" onclick="closeBugReportModal()" style="font-size:1.4rem; background:none; border:none; color:var(--text-muted); cursor:pointer;">&times;</button>
+            </div>
+
+            <!-- Body (Scrollable) -->
+            <div class="modal-body" style="padding:18px 22px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; flex:1;">
+                <!-- Type & Module Row -->
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div>
+                        <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Issue Type</label>
+                        <select id="bug-report-type" class="form-control" style="width:100%; font-size:0.82rem; padding:7px 10px; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary);">
+                            <option value="Bug / Error">🐞 Bug / Software Error</option>
+                            <option value="Data Discrepancy">📊 Data / Calculation Discrepancy</option>
+                            <option value="UI / Display Issue">🖥️ UI / Visual Glitch</option>
+                            <option value="Feature Request">💡 Feature Request / Suggestion</option>
+                            <option value="Performance">⚡ Performance / Slowness</option>
+                            <option value="Other">💬 Other Feedback</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Affected Module</label>
+                        <select id="bug-report-module" class="form-control" style="width:100%; font-size:0.82rem; padding:7px 10px; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary);">
+                            <option value="POL Analyser">POL Analyser &amp; Preview</option>
+                            <option value="Red Flags">Audit Red Flags &amp; Checks</option>
+                            <option value="VLC Extractor">Oracle 19c VLC Extractor</option>
+                            <option value="E-Payment Status">E-Payment Status Downloader</option>
+                            <option value="Voucher Downloader">Voucher Downloader (VouD)</option>
+                            <option value="Payroll Analyser">Payroll Analyser &amp; Downloader</option>
+                            <option value="General / Setup">General Application / Setup</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Subject / Title -->
+                <div>
+                    <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Subject / Summary <span style="color:#ef4444;">*</span></label>
+                    <input id="bug-report-title" class="form-control" placeholder="Short description of the problem (e.g. VLC Extractor year showing 600)..." style="width:100%; font-size:0.84rem; padding:8px 12px; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary);" />
+                </div>
+
+                <!-- Submitter Info (Optional) -->
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div>
+                        <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Your Name / Designation <span style="font-weight:400; color:var(--text-muted);">(Optional)</span></label>
+                        <input id="bug-report-name" class="form-control" placeholder="e.g. Audit Officer, Raipur" style="width:100%; font-size:0.82rem; padding:7px 10px; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary);" />
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Your Email / Contact <span style="font-weight:400; color:var(--text-muted);">(Optional, for resolution updates)</span></label>
+                        <input id="bug-report-email" class="form-control" placeholder="e.g. auditor@example.com" style="width:100%; font-size:0.82rem; padding:7px 10px; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary);" />
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label style="display:block; font-size:0.78rem; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">Detailed Description <span style="color:#ef4444;">*</span></label>
+                    <textarea id="bug-report-desc" class="form-control" rows="4" placeholder="Explain what happened, what buttons were clicked, what you observed vs what was expected..." style="width:100%; font-size:0.82rem; padding:8px 12px; background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); resize:vertical; line-height:1.4; outline:none;"></textarea>
+                </div>
+
+                <!-- Attachments Section (Multiple files & Screenshots + Ctrl+V) -->
+                <div style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:8px; padding:12px 14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <div style="font-size:0.8rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px;">
+                            <span>📎</span> Attach Screenshots &amp; Files <span id="bug-attachments-count" style="color:#38bdf8; font-weight:600;"></span>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="pickBugReportFiles()" style="font-size:0.78rem; padding:4px 10px; display:inline-flex; align-items:center; gap:5px;">
+                            <span>📁</span> Browse Files...
+                        </button>
+                    </div>
+                    <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:8px;">
+                        💡 <strong>Fast Screenshot:</strong> Capture your screen (<kbd style="background:rgba(255,255,255,0.1); padding:1px 4px; border-radius:3px;">Win + Shift + S</kbd>) and simply press <kbd style="background:rgba(255,255,255,0.1); padding:1px 4px; border-radius:3px;">Ctrl + V</kbd> anywhere in this dialog to paste it directly!
+                    </div>
+                    <div id="bug-attachments-list" style="display:flex; flex-wrap:wrap; gap:8px; min-height:42px; background:var(--bg-card); border:1px dashed var(--border-color); border-radius:6px; padding:8px; align-items:center;">
+                    </div>
+                </div>
+
+                <!-- Diagnostics Checkbox & Preview -->
+                <div style="display:flex; flex-direction:column; gap:4px; font-size:0.78rem; background:rgba(30,41,59,0.5); padding:8px 12px; border-radius:6px; border:1px solid var(--border-color);">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--text-primary); margin:0;">
+                            <input type="checkbox" id="bug-include-diag" checked style="cursor:pointer;" />
+                            <span>Include system environment &amp; version diagnostics</span>
+                        </label>
+                        <span style="font-size:0.72rem; color:#38bdf8; cursor:pointer; text-decoration:underline;" onclick="toggleBugDiagnosticsDetail()">View Details</span>
+                    </div>
+                    <div id="bug-diagnostics-text" style="font-size:0.72rem; color:var(--text-muted); margin-left:22px;">
+                        App: TI Studio Pro v3.5.2 | Windows
+                    </div>
+                    <pre id="bug-diagnostics-detail-container" style="display:none; max-height:120px; overflow-y:auto; font-family:Consolas, monospace; font-size:0.7rem; color:#94a3b8; background:#0b1120; padding:8px; border-radius:4px; margin:4px 0 0 22px; white-space:pre-wrap;"></pre>
+                </div>
+
+                <!-- Webhook Config Collapsible Drawer -->
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:0.73rem; color:var(--text-muted);">Destination: Google Sheet &amp; Drive Webhook</span>
+                        <button type="button" onclick="toggleBugWebhookConfig()" style="background:none; border:none; color:#38bdf8; font-size:0.73rem; cursor:pointer; text-decoration:underline;">⚙️ Configure Webhook URL</button>
+                    </div>
+                    <div id="bug-webhook-drawer" style="display:none; margin-top:6px; background:#090d16; border:1px solid rgba(56,189,248,0.3); border-radius:6px; padding:8px 10px;">
+                        <label style="display:block; font-size:0.72rem; color:#cbd5e1; margin-bottom:4px;">Google Apps Script Web App URL (starts with https://script.google.com/macros/s/...)</label>
+                        <div style="display:flex; gap:8px;">
+                            <input id="bug-webhook-url-input" class="form-control" placeholder="https://script.google.com/macros/s/..." style="flex:1; font-size:0.78rem; padding:4px 8px; background:#0f172a; border:1px solid #334155; border-radius:4px; color:#38bdf8;" />
+                            <button type="button" class="btn btn-primary btn-sm" onclick="saveBugWebhookConfigFromDrawer()" style="font-size:0.75rem; padding:4px 10px;">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="modal-footer" style="padding:12px 20px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center; background:var(--bg-secondary);">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="exportBugReportZip()" style="font-size:0.8rem; padding:6px 12px;" title="Export this report, logs, and screenshots as an offline .zip archive">
+                    💾 Save as Zip (Offline)
+                </button>
+                <div style="display:flex; gap:10px;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeBugReportModal()" style="font-size:0.8rem; padding:6px 14px;">
+                        Cancel
+                    </button>
+                    <button type="button" id="btn-submit-bug-report" class="btn btn-primary btn-sm" onclick="submitBugReport()" style="font-size:0.82rem; font-weight:600; padding:6px 18px; background:linear-gradient(135deg, #0284c7, #2563eb); border:none; border-radius:6px; display:inline-flex; align-items:center; gap:6px;">
+                        🚀 Submit Report
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Modal Container with Forensic Tabs -->
+    <div id="analyticsModal" class="analytics-overlay" style="display: none;">
+        <div class="analytics-dialog">
+            
+            <!-- Header with Styled Navigation Tabs -->
+            <div class="analytics-header">
+                <div>
+                    <h2 class="analytics-title">District Treasury Expenditure Analytics</h2>
+                    <p class="analytics-subtitle">Analytical metrics, chronological disbursements, and forensic distributions</p>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <label class="export-mask-pill" title="Mask Bank Account Numbers &amp; Aadhaar in Analytics report">
+                        <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+                        <span>🛡️ Mask A/c</span>
+                    </label>
+                    <button class="btn btn-primary btn-sm" onclick="exportFullAnalyticsReport()" style="background:#16a34a; border-color:#15803d; font-size:0.78rem; font-weight:600; padding:5px 12px; display:inline-flex; align-items:center; gap:6px;">📊 Export Full Report (Excel)</button>
+                    <div class="analytics-nav-tabs" style="display: inline-flex; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 3px; gap: 4px;">
+                        <button id="tabBtnMacro" class="analytics-tab-btn active" style="background: #3b82f6; color: #ffffff; border: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; border-radius: 4px; cursor: pointer;" onclick="switchAnalyticsTab('macro')">Macro Overview</button>
+                        <button id="tabBtnDDO" class="analytics-tab-btn" style="background: transparent; color: #94a3b8; border: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; border-radius: 4px; cursor: pointer;" onclick="switchAnalyticsTab('ddo')">High-Risk DDOs</button>
+                        <button id="tabBtnBillType" class="analytics-tab-btn" style="background: transparent; color: #94a3b8; border: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; border-radius: 4px; cursor: pointer;" onclick="switchAnalyticsTab('bill_type')">High-Risk Bill Types</button>
+                        <button id="tabBtnForensic" class="analytics-tab-btn" style="background: transparent; color: #94a3b8; border: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; border-radius: 4px; cursor: pointer;" onclick="switchAnalyticsTab('forensic')">Forensic Thresholds</button>
+                    </div>
+                    <button class="analytics-close-btn" onclick="closeAnalyticsModal()">&times;</button>
+                </div>
+            </div>
+
+            <!-- Inside <div class="analytics-dialog"> right after .analytics-header -->
+            <div id="analyticsLoadingOverlay" class="analytics-loading-overlay">
+                <div class="analytics-spinner"></div>
+                <div class="analytics-loading-title">Compiling Audit Analytics</div>
+                <div class="analytics-loading-desc" id="analyticsLoadingStatus">Aggregating records across expenditure heads...</div>
+            </div>
+
+            <!-- KPI Summary Strip -->
+            <div class="analytics-kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Total Expenditure Disbursed</div>
+                    <div class="kpi-value" id="kpiTotalDisbursed">--</div>
+                    <div class="kpi-subtext" id="kpiTransactions">-- transactions</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Unique Beneficiary Accounts</div>
+                    <div class="kpi-value" id="kpiUniqueAccounts">--</div>
+                    <div class="kpi-subtext" id="kpiUniqueVouchers">-- vouchers</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Benford Forensic Conformity</div>
+                    <div class="kpi-value" id="kpiBenfordScore">--</div>
+                    <div class="kpi-subtext" id="kpiBenfordRating">Status: Evaluating</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Peak Expenditure Period</div>
+                    <div class="kpi-value" id="kpiPeakMonth">--</div>
+                    <div class="kpi-subtext">Fiscal year pattern tracking</div>
+                </div>
+            </div>
+
+            <!-- Tab 1: Macro Charts (2x2 Grid) -->
+            <div id="tabContentMacro" class="analytics-charts-grid">
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Monthly Expenditure Timeline (Financial Year)</span>
+                        <span class="chart-panel-tag">Click bar to drill down</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="monthlyTrendChart"></canvas></div>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Expenditure by Major Head of Account</span>
+                        <span class="chart-panel-tag">Click bar to drill down</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="majorHeadChart"></canvas></div>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Top 10 Beneficiaries by Total Drawal</span>
+                        <span class="chart-panel-tag">Payee Concentration</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="beneficiaryChart"></canvas></div>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">First-Digit Distribution vs. Benford's Law</span>
+                        <span class="chart-panel-tag">Forensic Invoicing</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="benfordChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Tab 2: High-Risk DDO League -->
+            <div id="tabContentDDO" class="analytics-charts-grid" style="display: none; grid-template-columns: 1.3fr 1fr; grid-template-rows: 1fr;">
+                <div class="chart-panel" style="overflow: hidden; display:flex; flex-direction:column;">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">High-Risk DDO League (Sub-Ceiling Splitting &amp; Outliers)</span>
+                        <span class="chart-panel-tag">Click row to inspect</span>
+                    </div>
+                    <div id="ddoTableContainer" style="flex:1; overflow-y:auto; margin-top:8px;"></div>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Top High-Disbursement DDO Volume</span>
+                        <span class="chart-panel-tag">Drawing Officer Volume</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="ddoLeagueChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Tab 3: High-Risk Bill Types -->
+            <div id="tabContentBillType" class="analytics-charts-grid" style="display: none; grid-template-columns: 1.3fr 1fr; grid-template-rows: 1fr;">
+                <div class="chart-panel" style="overflow: hidden; display:flex; flex-direction:column;">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Bill Types Expenditure &amp; Risk Rating</span>
+                        <span class="chart-panel-tag">Click row to inspect</span>
+                    </div>
+                    <div id="billTypeTableContainer" style="flex:1; overflow-y:auto; margin-top:8px;"></div>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Bill Types Distribution (Crores)</span>
+                        <span class="chart-panel-tag">Category Volume</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="billTypeChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Tab 4: Forensic Risk & Thresholds (2x2 Grid) -->
+            <div id="tabContentForensic" class="analytics-charts-grid" style="display: none; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr;">
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Threshold Clumping (Sub-Ceiling Structuring)</span>
+                        <span class="chart-panel-tag">Click band to inspect</span>
+                    </div>
+                    <div class="canvas-container"><canvas id="thresholdClumpingChart"></canvas></div>
+                </div>
+                <div class="chart-panel">
+                    <div class="chart-panel-header">
+                        <span class="chart-panel-title">Sub-Ceiling Bands Detailed Breakdown</span>
+                        <span class="chart-panel-tag">Tender Splitting Bands</span>
+                    </div>
+                    <div id="thresholdTableContainer" style="flex:1; overflow-y:auto; margin-top:8px;"></div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="analytics-footer">
+                <div class="footer-legend">
+                    <span>💡 Click any chart bar or table row to drill down into individual voucher records.</span>
+                </div>
+                <button class="analytics-btn-primary" onclick="closeAnalyticsModal()">Close Dashboard</button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Analytics Drilldown Inspection Modal -->
+    <div id="analytics-drilldown-modal" class="modal-overlay" style="display:none; z-index:99999;" onclick="if(event.target===this)closeAnalyticsDrilldown();">
+        <div class="modal-content" style="max-width:1150px; width:95%; max-height:92vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+            <div class="modal-header" style="background:var(--bg-card); border-bottom:1px solid var(--border-color); padding:16px 24px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="width:36px; height:36px; border-radius:8px; background:rgba(37,99,235,0.15); display:flex; align-items:center; justify-content:center; font-size:1.2rem;">🔍</div>
+                    <div>
+                        <h3 id="drilldown-title" style="margin:0; font-size:1.1rem; font-weight:700;">Drilldown Inspection</h3>
+                        <div id="drilldown-subtitle" style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">Loading records...</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <label class="export-mask-pill" title="Mask Bank Account Numbers &amp; Aadhaar in Drilldown export">
+                        <input type="checkbox" class="mask-sensitive-export-checkbox" onchange="setExportMaskSensitive(this.checked)" />
+                        <span>🛡️ Mask A/c</span>
+                    </label>
+                    <button class="btn btn-secondary btn-sm" onclick="exportActiveDrilldown()" style="font-size:0.8rem; display:inline-flex; align-items:center; gap:5px; background:#16a34a; color:#fff; border-color:#15803d; font-weight:600;">📊 Export View (Excel)</button>
+                    <button class="modal-close" onclick="closeAnalyticsDrilldown()">✕</button>
+                </div>
+            </div>
+            <div id="drilldown-body" class="modal-body" style="padding:16px 24px; overflow-y:auto; flex:1;">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="modal-footer" style="background:var(--bg-card); border-top:1px solid var(--border-color); padding:10px 24px; display:flex; justify-content:space-between; align-items:center;">
+                <span id="drilldown-footer-info" style="font-size:0.8rem; color:var(--text-muted);">Showing matching records</span>
+                <button class="btn btn-secondary btn-sm" onclick="closeAnalyticsDrilldown()">Close</button>
+            </div>
+        </div>
+    </div>
+
+<style>
+.analytics-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(2, 6, 23, 0.85);
+    backdrop-filter: blur(4px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.analytics-dialog {
+    width: 95vw;
+    max-width: 1380px;
+    height: 92vh;
+    background-color: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #f1f5f9;
+}
+.analytics-header {
+    padding: 14px 24px;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #0b0f19;
+}
+.analytics-title {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0;
+    color: #f8fafc;
+}
+.analytics-subtitle {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin: 3px 0 0 0;
+}
+.analytics-close-btn {
+    background: transparent;
+    border: none;
+    font-size: 1.5rem;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+.analytics-close-btn:hover {
+    background-color: #1e293b;
+    color: #f8fafc;
+}
+.analytics-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    padding: 14px 24px;
+    background-color: #0b0f19;
+    border-bottom: 1px solid #1e293b;
+}
+.kpi-card {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 12px 16px;
+}
+.kpi-label {
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+.kpi-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-top: 4px;
+}
+.kpi-subtext {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+.analytics-charts-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 14px;
+    padding: 14px 24px;
+    overflow: hidden;
+    background-color: #0f172a;
+}
+.chart-panel {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.chart-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.chart-panel-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+.chart-panel-tag {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    background-color: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    color: #94a3b8;
+}
+
+/* Crucial: Prevents canvas expansion and layout zoom bugs */
+.canvas-container {
+    flex: 1;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 140px;
+    overflow: hidden;
+}
+.canvas-container canvas {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+}
+
+.analytics-footer {
+    padding: 12px 24px;
+    border-top: 1px solid #1e293b;
+    background-color: #0b0f19;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.footer-legend {
+    font-size: 0.75rem;
+    color: #64748b;
+}
+.analytics-btn-primary {
+    background-color: #3b82f6;
+    border: none;
+    border-radius: 4px;
+    color: #ffffff;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+/* Loading Overlay & Spinner */
+.analytics-loading-overlay {
+    position: absolute;
+    top: 55px; /* Sits directly below header */
+    left: 0;
+    right: 0;
+    bottom: 45px; /* Sits directly above footer */
+    background: rgba(15, 23, 42, 0.94);
+    backdrop-filter: blur(4px);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+.analytics-spinner {
+    width: 38px;
+    height: 38px;
+    border: 3px solid #334155;
+    border-top: 3px solid #3b82f6;
+    border-radius: 50%;
+    animation: analyticsSpin 0.75s linear infinite;
+}
+@keyframes analyticsSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+.analytics-loading-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #f8fafc;
+    letter-spacing: -0.01em;
+}
+.analytics-loading-desc {
+    font-size: 0.8rem;
+    color: #94a3b8;
+}
+</style>
+
+    <!-- Scripts -->
+    <script src="lib/chart.min.js"></script>
+    <script src="js/web_bridge.js?v=3.5.11"></script>
+    <script src="js/components.js?v=3.5.2"></script>
+    <script src="js/app.js?v=3.4.7"></script>
+    <script src="js/home.js?v=3.4.5"></script>
+    <script src="js/analyser.js?v=3.4.6"></script>
+    <script src="js/payroll.js?v=3.4.7"></script>
+    <script src="js/cross_reconciliation.js?v=3.4.5"></script>
+    <script src="js/vlc_extractor.js?v=3.4.5"></script>
+    <script src="js/flag_panel.js?v=3.5.2"></script>
+    <script src="js/dashboard_charts.js?v=3.4.5"></script>
+    <script src="js/settings_ui.js?v=3.4.7"></script>
+    <script src="js/updater.js?v=3.4.5"></script>
+    <script src="js/downloader.js?v=3.4.5"></script>
+    <script src="js/payroll_downloader.js?v=3.4.7"></script>
+    <script src="js/epay_downloader.js?v=3.4.5"></script>
+    <script src="js/omni_search.js?v=3.4.5"></script>
+    <script src="js/analytics_dashboard.js?v=3.4.5"></script>
+    <script src="js/license_ui.js?v=3.4.5"></script>
+    <script src="js/bug_reporter.js?v=3.4.5"></script>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="custom-confirm-modal" class="modal-overlay" style="display:none; z-index:999999;">
+        <div class="modal-content" style="max-width:440px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-card);">
+            <div class="modal-header" style="border-bottom:1px solid var(--border-color); padding:16px 20px;">
+                <h3 id="custom-confirm-title" style="margin:0; font-size:1.1rem; color:var(--text-primary); font-weight:700;">Confirm Action</h3>
+                <button class="modal-close" onclick="closeCustomConfirm(false)">✕</button>
+            </div>
+            <div class="modal-body" style="padding:20px; font-size:0.9rem; line-height:1.5; color:var(--text-secondary);" id="custom-confirm-message">
+                Are you sure you want to proceed?
+            </div>
+            <div class="modal-footer" style="border-top:1px solid var(--border-color); padding:12px 20px; display:flex; justify-content:flex-end; gap:10px;">
+                <button class="btn btn-secondary btn-sm" id="custom-confirm-cancel-btn" onclick="closeCustomConfirm(false)">Cancel</button>
+                <button class="btn btn-danger btn-sm" id="custom-confirm-ok-btn" style="background:#dc2626; color:#fff;" onclick="closeCustomConfirm(true)">Reset</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

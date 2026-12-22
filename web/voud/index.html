@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IFMIS Voucher Downloader</title>
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <span class="pulse-dot idle" id="status-dot"></span>
+                <h1>IFMIS Voucher Downloader</h1>
+                <div id="session-badge" style="display:inline-flex; align-items:center; gap:6px; margin-left:14px; padding:3px 10px; border-radius:12px; font-size:0.75rem; font-weight:600; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#94a3b8;">
+                    <span id="session-dot" style="width:7px; height:7px; border-radius:50%; background:#94a3b8; transition:all 0.3s ease;"></span>
+                    <span id="session-text">Session: Idle</span>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <button type="button" id="btn-open-folder" class="btn btn-secondary" onclick="openDownloadsFolder()" style="padding:4px 12px; font-size:0.75rem; background:#1e293b; border:1px solid #3b82f6; color:#60a5fa; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; font-weight:500;" title="Open the downloaded vouchers folder in Windows File Explorer">
+                    📁 Open Downloads Folder
+                </button>
+                <button type="button" id="btn-logout" class="btn btn-secondary" onclick="logoutSession()" style="padding:4px 12px; font-size:0.75rem; background:#334155; border:1px solid #475569; color:#f1f5f9; border-radius:6px; cursor:pointer;" title="Safely release IFMIS user session to prevent 5-minute login lock">
+                    🚪 Logout Session
+                </button>
+                <div class="version-tag">v3.5.2 Pro</div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-workspace">
+            <!-- Left Side: Controls & Configuration -->
+            <section class="panel settings-panel">
+                <div class="panel-header">
+                    <h2>Configuration</h2>
+                </div>
+                <form id="config-form" onsubmit="return false;">
+                    <!-- Credentials Group -->
+                    <div class="input-group">
+                        <label for="username">IFMIS Username</label>
+                        <input type="text" id="username" placeholder="Enter portal username" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="password">IFMIS Password</label>
+                        <input type="password" id="password" placeholder="Enter portal password" required>
+                    </div>
+
+                    <!-- File & Path Pickers -->
+                    <div class="input-group">
+                        <label for="excel-path">Voucher Excel Sheet</label>
+                        <div class="picker-row">
+                            <input type="text" id="excel-path" placeholder="No file selected" readonly required>
+                            <button type="button" class="btn btn-secondary" onclick="browseExcel()">Browse</button>
+                        </div>
+                    </div>
+                    <div class="input-group" style="display:none;">
+                        <label for="output-dir">Downloads Directory</label>
+                        <div class="picker-row">
+                            <input type="text" id="output-dir" placeholder="Default: ./downloads" readonly>
+                        </div>
+                    </div>
+
+                    <!-- Parallel Threads Group -->
+                    <div class="input-group">
+                        <label for="threads">Parallel Download Workers</label>
+                        <select id="threads">
+                            <option value="1">1 (Sequential)</option>
+                            <option value="2">2 Workers</option>
+                            <option value="3" selected>3 Workers (Recommended)</option>
+                            <option value="4">4 Workers</option>
+                            <option value="5">5 Workers</option>
+                        </select>
+                    </div>
+
+                    <!-- Automation Toggles -->
+                    <div class="toggle-group">
+                        <label class="switch-container">
+                            <input type="checkbox" id="headful" checked>
+                            <span class="slider"></span>
+                            <span class="label-text">Visible Browser (Recommended)</span>
+                        </label>
+                        <label class="switch-container">
+                            <input type="checkbox" id="paybills" checked>
+                            <span class="slider"></span>
+                            <span class="label-text">Download Employee Paybills</span>
+                        </label>
+                        <label class="switch-container">
+                            <input type="checkbox" id="keep-alive" checked>
+                            <span class="slider"></span>
+                            <span class="label-text">Keep Session Alive / Heartbeat (Fast Next Batch)</span>
+                        </label>
+                    </div>
+
+                    <!-- Action buttons -->
+                    <div class="action-row">
+                        <button type="button" class="btn btn-primary" id="btn-start" onclick="startAutomation()">
+                            Start Automation
+                        </button>
+                        <button type="button" class="btn btn-danger" id="btn-stop" onclick="stopAutomation()" disabled>
+                            Stop Automation
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Side: Real-time logs and statistics -->
+            <section class="panel monitor-panel">
+                <div class="panel-header">
+                    <h2>Automation Monitor</h2>
+                    <span class="status-badge idle" id="status-badge">Idle</span>
+                </div>
+
+                <!-- Stats Dashboard Grid -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-value" id="stat-progress">0/0</span>
+                        <span class="stat-label">Progress</span>
+                    </div>
+                    <div class="stat-card success">
+                        <span class="stat-value" id="stat-success">0</span>
+                        <span class="stat-label">Succeeded</span>
+                    </div>
+                    <div class="stat-card fail">
+                        <span class="stat-value" id="stat-fail">0</span>
+                        <span class="stat-label">Failed</span>
+                    </div>
+                </div>
+
+                <!-- Glow Progress Bar -->
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-fill" style="width: 0%;"></div>
+                </div>
+
+                <!-- Log Console Window -->
+                <div class="console-wrapper">
+                    <div class="console-header">
+                        <span>Console Logs</span>
+                        <button type="button" class="btn-clear" style="min-height:28px; min-width:48px; padding:4px 10px;" onclick="clearLogs()">Clear</button>
+                    </div>
+                    <div class="console-body" id="console-logs">
+                        <div class="log-line info">[System] Ready to start voucher downloads. Please fill in configuration details.</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Frontend controller bindings -->
+    <script src="app.js"></script>
+</body>
+</html>

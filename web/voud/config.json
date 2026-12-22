@@ -1,0 +1,9 @@
+{
+    "username": "",
+    "excel_path": "",
+    "output_dir": "",
+    "headful": true,
+    "download_paybills": true,
+    "keep_alive": true,
+    "threads": "3"
+}
