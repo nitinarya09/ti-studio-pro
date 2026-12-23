@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Engine-DuckDB%20%2B%20SQLite-fbbf24?style=for-the-badge&logo=duckdb&logoColor=black" alt="DuckDB" />
   <img src="https://img.shields.io/badge/UI-pywebview%20%2B%20HTML%2FJS-0f766e?style=for-the-badge" alt="pywebview" />
   <img src="https://img.shields.io/badge/Tests-64%20pytest%20suites-16a34a?style=for-the-badge&logo=pytest&logoColor=white" alt="pytest" />
-  <img src="https://img.shields.io/badge/Access-Private-6b7280?style=for-the-badge" alt="Private" />
+  <img src="https://img.shields.io/badge/Access-Public-16a34a?style=for-the-badge" alt="Public" />
 </p>
 
 <p align="center">
@@ -172,7 +172,7 @@ pytest
 
 ## Security & Repository Hygiene
 
-This repository is strictly **Private** and tracks source code, UI assets, tests, and documentation only. The following are excluded via `.gitignore`:
+This repository tracks source code, UI assets, tests, documentation, and official **GitHub Releases** only. The following are excluded via `.gitignore`:
 - Secrets & keys: `.env`, `*.key`, `*.pem`, `*.pfx`
 - Local user data & databases: `USER_DATA/`, `*.db`, `*.sqlite`
 - Compiled binaries & backups: `*.exe`, `*.zip`, `dist/`, `build/`, `back-up/`, `logs/`
