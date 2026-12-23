@@ -106,7 +106,8 @@ High-speed analytical checks powered by vectorized **DuckDB SIMD** and SQLite pi
 - **Privacy Masking** — Built-in sensitive-data masking for exports and previews (`privacy_masker.py`).
 - **Omni-Search** — Cross-table, cross-module instant search with cancellable export (`search_service.py`, `omni_search.js`).
 - **Cross-Audit Reconciliation** — Automated cross-service verification across POL, ePay, and VLC (`cross_audit_service.py`, `cross_reconciliation.js`).
-- **Security & Licensing** — Credential vault (`credential_vault.py`), auth manager, web license portal (`web_license_portal/`), built-in bug reporter, telemetry, and auto-updater.
+- **Security & Licensing** — Credential vault (`credential_vault.py`), auth manager, web license portal (`web_license_portal/`), built-in bug reporter, telemetry, and auto-updater with **Reinstall / Repair** (same-version rebuild detection via SHA-256 and in-place repair without touching user data).
+- **Resilient Database Merges** — Atomic SQLite swap with pre-swap cache release/GC, read-only cleanup, and automatic `WinError 5`/`32` retry/backoff (`merge_logic.py`).
 - **LAN & Remote Access** — Served via `server.py` (port `8080`) with **Tailscale Dual-Funnel** scripts (`ENABLE_DUAL_FUNNEL.bat`, `STOP_DUAL_FUNNEL.bat`) and architecture guides under `docs/`.
 
 ---
@@ -139,7 +140,11 @@ ti-studio-pro/
 - **Windows 10 / 11 (64-bit)**
 - **Python 3.10+**
 
-### Install & Launch
+### Official Releases (Windows)
+- **Single Unified Installer (`TI_Studio_Pro_Setup_v<VERSION>.exe`)** — handles both fresh installs and in-place updates while preserving `USER_DATA/`, databases, `settings*.json`, custom rules, and licenses. Built via `build_all_setups.bat` (also packages the standalone Portable ZIP).
+- Existing installations can update or repair directly via **Settings → Software Updates** (**Check for Updates** / **Reinstall / Repair**), verified by SHA-256.
+
+### Install & Launch (From Source)
 ```powershell
 # 1. Install dependencies
 .\install_requirements.bat
@@ -173,6 +178,6 @@ pytest
 ## Security & Repository Hygiene
 
 This repository tracks source code, UI assets, tests, documentation, and official **GitHub Releases** only. The following are excluded via `.gitignore`:
-- Secrets & keys: `.env`, `*.key`, `*.pem`, `*.pfx`
+- Secrets, keys & registries: `.env`, `*.key`, `*.pem`, `*.pfx`, `*.ppk`, `infrastructure/users_registry.json`
 - Local user data & databases: `USER_DATA/`, `*.db`, `*.sqlite`
 - Compiled binaries & backups: `*.exe`, `*.zip`, `dist/`, `build/`, `back-up/`, `logs/`
