@@ -52,7 +52,7 @@ if /I "%1"=="--reuse-dist" if exist "dist\TI_Studio_Pro\TI_Studio_Pro.exe" (
 :: 5. Compile Full Setup Wizard
 echo.
 echo ====================================================================
-echo [1/2] Compiling Complete Installation Wizard (TI_Studio_Pro_Setup.exe)...
+echo [1/2] Compiling Complete Installation Wizard (TI_Studio_Pro_Setup_v3.5.2.exe)...
 echo ====================================================================
 "%ISCC_PATH%" setup.iss
 if !ERRORLEVEL! neq 0 (
@@ -74,8 +74,10 @@ if !ERRORLEVEL! neq 0 (
 
 echo.
 echo ====================================================================
-echo [SUCCESS] SETUP AND PORTABLE PACKAGING COMPLETE!
-echo 1. Full Setup Wizard:    output\TI_Studio_Pro_Setup.exe
+echo [SUCCESS] UNIFIED SETUP AND PORTABLE PACKAGING COMPLETE!
+echo 1. Unified Setup/Update: output\TI_Studio_Pro_Setup_v3.5.2.exe
 echo 2. Portable Archive:     output\TI_Studio_Pro_v3.5.2_Portable.zip
+echo.
+"%PYTHON_CMD%" -c "import glob, hashlib, os; paths = sorted(glob.glob('output/TI_Studio_Pro_Setup_v*.exe')) + sorted(glob.glob('output/TI_Studio_Pro_v*_Portable.zip')); [print('   SHA-256 ({}): {} ({:.2f} MB)'.format(p.replace('\\','/'), hashlib.sha256(open(p, 'rb').read()).hexdigest(), os.path.getsize(p)/(1024*1024))) for p in paths if os.path.exists(p)]"
 echo ====================================================================
 echo.

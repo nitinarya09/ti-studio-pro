@@ -48,21 +48,24 @@ function checkForUpdates(manual) {
                 if (res.update_available) {
                     statusEl.className = 'text-success';
                     statusEl.innerText = "New update available: v" + res.latest_version;
+                } else if (res.same_version_rebuild) {
+                    statusEl.className = 'text-warning';
+                    statusEl.innerText = "Updated build available for v" + res.latest_version + " (new checksum).";
                 } else if (res.status === 'offline') {
                     statusEl.className = 'text-warning';
                     statusEl.innerText = "Offline: Could not connect to update server.";
                 } else {
                     statusEl.className = 'text-success';
-                    statusEl.innerText = "You have the latest version (v" + res.current_version + ").";
+                    statusEl.innerText = "You have the latest version (v" + res.current_version + "). Use 'Reinstall / Repair' to re-download.";
                 }
             }
         }
 
-        if (res && res.update_available) {
+        if (res && (res.update_available || res.same_version_rebuild)) {
             currentUpdateInfo = res;
-            showUpdateModal(res);
+            showUpdateModal(res, { isReinstall: !res.update_available });
         } else if (manual && res.status !== 'offline') {
-            showToast("TI Studio Pro is up to date (v" + (res.current_version || "3.1.0") + ")", "success");
+            showToast("TI Studio Pro is up to date (v" + (res.current_version || "3.5.2") + ")", "success");
         }
     }).catch(function(err) {
         if (manual) {
@@ -76,12 +79,68 @@ function checkForUpdates(manual) {
     });
 }
 
-function showUpdateModal(info) {
+function reinstallLatestBuild() {
+    if (!window.pywebview || !pywebview.api || !pywebview.api.check_for_updates) {
+        showToast("Update check unavailable in current environment.", "warning");
+        return;
+    }
+
+    var btn = document.getElementById('btn-repair-update');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Checking...";
+    }
+    var statusEl = document.getElementById('update-check-status');
+    if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.className = 'text-muted';
+        statusEl.innerText = "Fetching latest published build info...";
+    }
+
+    pywebview.api.check_for_updates(true).then(function(res) {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = "🔄 Reinstall / Repair";
+        }
+        if (!res || res.status === 'offline') {
+            if (statusEl) {
+                statusEl.className = 'text-warning';
+                statusEl.innerText = "Offline: Could not connect to update server.";
+            }
+            showToast("Offline: Could not fetch installer package.", "warning");
+            return;
+        }
+        if (!res.update_url) {
+            showToast(res.message || "No published installer URL found.", "error");
+            return;
+        }
+        currentUpdateInfo = res;
+        currentUpdateInfo._forceReinstall = true;
+        showUpdateModal(res, { isReinstall: !res.update_available });
+    }).catch(function(err) {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = "🔄 Reinstall / Repair";
+        }
+        showToast("Failed to fetch build info: " + err, "error");
+    });
+}
+
+function showUpdateModal(info, opts) {
     var modal = document.getElementById('update-modal');
     if (!modal) return;
+    var isReinstall = !!(opts && opts.isReinstall);
 
     var title = document.getElementById('update-modal-title');
-    if (title) title.innerText = "🚀 Update Available: v" + info.latest_version;
+    if (title) {
+        if (info.same_version_rebuild) {
+            title.innerText = "🔄 Updated Build Available: v" + info.latest_version;
+        } else if (isReinstall) {
+            title.innerText = "🔄 Reinstall / Repair: v" + info.latest_version;
+        } else {
+            title.innerText = "🚀 Update Available: v" + info.latest_version;
+        }
+    }
 
     var curVer = document.getElementById('update-modal-cur-ver');
     if (curVer) curVer.innerText = "v" + info.current_version;
@@ -92,6 +151,9 @@ function showUpdateModal(info) {
     var notes = document.getElementById('update-modal-notes');
     if (notes) {
         var rawNotes = info.release_notes || "Bug fixes and performance enhancements.";
+        var prefixHtml = isReinstall
+            ? '<p style="margin-bottom:8px;color:var(--text-secondary);"><strong>Reinstall / Repair:</strong> Re-downloads and verifies the latest published installer for v' + escapeHtml(info.latest_version) + '. Your workspaces, databases, settings, and license are preserved.</p>'
+            : '';
         // Format newlines as bullets or paragraphs
         var formatted = rawNotes.split('\n').map(function(line) {
             var trimmed = line.trim();
@@ -104,7 +166,7 @@ function showUpdateModal(info) {
         if (formatted.indexOf('<li') !== -1) {
             formatted = '<ul style="padding-left:18px; margin:0; line-height:1.5;">' + formatted + '</ul>';
         }
-        notes.innerHTML = formatted;
+        notes.innerHTML = prefixHtml + formatted;
     }
 
     // Reset progress container and action buttons
@@ -115,12 +177,12 @@ function showUpdateModal(info) {
     if (btnUpdate) {
         btnUpdate.style.display = 'inline-flex';
         btnUpdate.disabled = false;
-        btnUpdate.innerText = "Update Now";
+        btnUpdate.innerText = isReinstall ? "Reinstall Now" : "Update Now";
     }
 
     var btnLater = document.getElementById('btn-update-later');
     if (btnLater) {
-        btnLater.style.display = info.mandatory ? 'none' : 'inline-flex';
+        btnLater.style.display = (info.mandatory && !isReinstall) ? 'none' : 'inline-flex';
     }
 
     modal.style.display = 'flex';
@@ -167,7 +229,8 @@ function startUpdateDownload() {
         var btnLater = document.getElementById('btn-update-later');
         if (btnLater) btnLater.style.display = 'none';
 
-        pywebview.api.download_and_install_update(targetUrl || null).then(function(res) {
+        var forceReinstall = !!(currentUpdateInfo && (currentUpdateInfo._forceReinstall || currentUpdateInfo.same_version_rebuild));
+        pywebview.api.download_and_install_update(targetUrl || null, null, null, null, forceReinstall).then(function(res) {
             if (res && res.status === 'error') {
                 isUpdateDownloading = false;
                 if (status) {

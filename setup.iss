@@ -16,7 +16,7 @@ UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
 DefaultGroupName={#MyAppName}
 OutputDir=output
-OutputBaseFilename=TI_Studio_Pro_Setup
+OutputBaseFilename=TI_Studio_Pro_Setup_v{#MyAppVersion}
 SetupIconFile=Icon.ico
 PrivilegesRequired=lowest
 CloseApplications=force
@@ -102,7 +102,7 @@ begin
   if ExistingDir <> '' then
   begin
     WizardForm.DirEdit.Text := ExistingDir;
-    WizardForm.Caption := 'Update / Patch - ' + '{#MyAppName}';
+    WizardForm.Caption := 'Update - ' + '{#MyAppName}';
     OldVer := '';
     if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyRawAppId}_is1', 'DisplayVersion', OldVer) then
       RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyRawAppId}_is1', 'DisplayVersion', OldVer);

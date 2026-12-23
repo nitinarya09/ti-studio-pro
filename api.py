@@ -824,8 +824,8 @@ class TIStudioAPI:
     def check_for_updates(self, manual=False):
         return self.update.check_for_updates(manual=manual)
 
-    def download_and_install_update(self, update_url=None, expected_sha256=None, require_signature=None, signer_thumbprint=None):
-        return self.update.download_and_install_update(update_url=update_url, expected_sha256=expected_sha256, require_signature=require_signature, signer_thumbprint=signer_thumbprint)
+    def download_and_install_update(self, update_url=None, expected_sha256=None, require_signature=None, signer_thumbprint=None, force=False):
+        return self.update.download_and_install_update(update_url=update_url, expected_sha256=expected_sha256, require_signature=require_signature, signer_thumbprint=signer_thumbprint, force=force)
 
     def cancel_update_download(self):
         return self.update.cancel_download()

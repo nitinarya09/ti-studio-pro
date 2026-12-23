@@ -1,5 +1,5 @@
 @echo off
-title TI Studio Pro v3.5.2 - Release Compiler [Full Setup and Patch]
+title TI Studio Pro v3.5.2 - Release Compiler [Unified Setup and Portable ZIP]
 echo ====================================================================
 echo      TI STUDIO PRO v3.5.2 - AUTOMATED RELEASE AND SETUP COMPILER
 echo ====================================================================
@@ -44,32 +44,21 @@ if %ERRORLEVEL% neq 0 (
     exit /b %ERRORLEVEL%
 )
 
-:: 5. Step 2: Compile Full Setup Wizard
+:: 5. Step 2: Compile Unified Setup Wizard (handles BOTH fresh install and in-place update)
 echo.
 echo ====================================================================
-echo [2/3] Compiling Complete Installation Wizard [TI_Studio_Pro_Setup.exe]...
+echo [2/3] Compiling Unified Installer [TI_Studio_Pro_Setup_v3.5.2.exe]...
 echo ====================================================================
 "%ISCC_PATH%" setup.iss
 if %ERRORLEVEL% neq 0 (
-    echo [ERROR] Full Setup compilation failed!
+    echo [ERROR] Unified Setup compilation failed!
     exit /b %ERRORLEVEL%
 )
 
-:: 6. Step 3: Compile Lightweight Patch Updater
+:: 6. Step 3: Package Standalone Portable Zip Archive
 echo.
 echo ====================================================================
-echo [3/4] Compiling Lightweight Patch Updater [TI_Studio_Pro_Patch_Setup.exe]...
-echo ====================================================================
-"%ISCC_PATH%" setup_patch.iss
-if %ERRORLEVEL% neq 0 (
-    echo [ERROR] Patch Setup compilation failed!
-    exit /b %ERRORLEVEL%
-)
-
-:: 7. Step 4: Package Standalone Portable Zip Archive
-echo.
-echo ====================================================================
-echo [4/4] Packaging Standalone Portable ZIP [TI_Studio_Pro_v3.5.2_Portable.zip]...
+echo [3/3] Packaging Standalone Portable ZIP [TI_Studio_Pro_v3.5.2_Portable.zip]...
 echo ====================================================================
 set "PYTHON_CMD="
 if exist "%LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe" set "PYTHON_CMD=%LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe"
@@ -98,8 +87,9 @@ echo ====================================================================
 echo [SUCCESS] ALL TI STUDIO PRO RELEASES COMPILED SUCCESSFULLY!
 echo.
 echo 1. Portable Directory:   dist\TI_Studio_Pro\TI_Studio_Pro.exe
-echo 2. Full Setup Wizard:    output\TI_Studio_Pro_Setup.exe
-echo 3. Patch Updater:        output\TI_Studio_Pro_Patch_Setup.exe
-echo 4. Portable Release ZIP: output\TI_Studio_Pro_v3.5.2_Portable.zip
+echo 2. Unified Setup/Update: output\TI_Studio_Pro_Setup_v3.5.2.exe
+echo 3. Portable Release ZIP: output\TI_Studio_Pro_v3.5.2_Portable.zip
+echo.
+"%PYTHON_CMD%" -c "import glob, hashlib, os; paths = sorted(glob.glob('output/TI_Studio_Pro_Setup_v*.exe')) + sorted(glob.glob('output/TI_Studio_Pro_v*_Portable.zip')); [print('   SHA-256 ({}): {} ({:.2f} MB)'.format(p.replace('\\','/'), hashlib.sha256(open(p, 'rb').read()).hexdigest(), os.path.getsize(p)/(1024*1024))) for p in paths if os.path.exists(p)]"
 echo ====================================================================
 echo.

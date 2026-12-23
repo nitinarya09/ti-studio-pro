@@ -222,7 +222,10 @@ function initSettings() {
                         '🚀 Software Updates' +
                         '<span class="badge" style="background:var(--bg-secondary);color:var(--primary);font-size:0.75rem;padding:2px 8px;border-radius:4px;font-weight:600;">v3.5.2 Pro<span class="dev-only"> (Dev)</span></span>' +
                     '</div>' +
-                    '<button id="btn-check-updates" class="btn btn-primary btn-sm" onclick="checkForUpdates(true)" style="padding:6px 14px;font-size:0.8rem;">Check for Updates</button>' +
+                    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+                        '<button id="btn-repair-update" class="btn btn-secondary btn-sm" onclick="reinstallLatestBuild()" style="padding:6px 12px;font-size:0.8rem;" title="Re-download and reinstall the latest published build (fixes same-version updates or corrupted files)">🔄 Reinstall / Repair</button>' +
+                        '<button id="btn-check-updates" class="btn btn-primary btn-sm" onclick="checkForUpdates(true)" style="padding:6px 14px;font-size:0.8rem;">Check for Updates</button>' +
+                    '</div>' +
                 '</div>' +
                 '<p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:14px;line-height:1.6;">' +
                     'Keep TI Studio Pro updated with the latest audit checks, bug fixes, and performance improvements.' +

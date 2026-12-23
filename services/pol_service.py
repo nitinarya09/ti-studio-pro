@@ -173,13 +173,20 @@ class POLService:
                 if hasattr(self.api, "workspace") and hasattr(self.api.workspace, "_reset_pol_flag_settings"):
                     self.api.workspace._reset_pol_flag_settings()
             self.api._db_treasury = curr_tr
+            _meta_conn = None
             try:
-                with sqlite3.connect(active_db, timeout=5.0) as _meta_conn:
-                    _meta_conn.execute("CREATE TABLE IF NOT EXISTS _session_metadata (key TEXT PRIMARY KEY, value TEXT)")
-                    _meta_conn.execute("INSERT OR REPLACE INTO _session_metadata (key, value) VALUES ('treasury', ?)", (curr_tr,))
-                    _meta_conn.commit()
+                _meta_conn = sqlite3.connect(active_db, timeout=5.0)
+                _meta_conn.execute("CREATE TABLE IF NOT EXISTS _session_metadata (key TEXT PRIMARY KEY, value TEXT)")
+                _meta_conn.execute("INSERT OR REPLACE INTO _session_metadata (key, value) VALUES ('treasury', ?)", (curr_tr,))
+                _meta_conn.commit()
             except Exception as _meta_err:
                 print(f"[POLService] Note: Metadata tag skipped: {_meta_err}")
+            finally:
+                if _meta_conn is not None:
+                    try:
+                        _meta_conn.close()
+                    except Exception:
+                        pass
 
             self.api.workspace.save_treasury_session_state({"last_selected_files": file_paths, "last_vlc_file": vlc_file_path})
 
@@ -850,6 +857,7 @@ class POLService:
             return {"rows": 0, "row_count": 0, "columns": [], "vlc_stats": None}
 
     def get_available_bill_types(self):
+        conn = None
         try:
             import sqlite3
             import merge_logic
@@ -857,17 +865,23 @@ class POLService:
             tbl_name = getattr(merge_logic, "TABLE_NAME", "ddo_payments")
             if not os.path.exists(db_path):
                 return []
-            with sqlite3.connect(f"file:{os.path.abspath(db_path)}?mode=ro", uri=True) as conn:
-                cols = [r[1] for r in conn.execute(f'PRAGMA table_info("{tbl_name}")').fetchall()]
-                from flag_bill_type_base import _resolve_columns
-                resolved = _resolve_columns(cols)
-                bt_col = resolved.get("bill_type") if resolved else None
-                if not bt_col:
-                    return []
-                rows = conn.execute(f'SELECT DISTINCT "{bt_col}" FROM "{tbl_name}" WHERE "{bt_col}" IS NOT NULL AND TRIM("{bt_col}") != \'\' ORDER BY "{bt_col}"').fetchall()
-                return sorted([str(r[0]).strip() for r in rows if str(r[0]).strip()])
+            conn = sqlite3.connect(f"file:{os.path.abspath(db_path)}?mode=ro", uri=True)
+            cols = [r[1] for r in conn.execute(f'PRAGMA table_info("{tbl_name}")').fetchall()]
+            from flag_bill_type_base import _resolve_columns
+            resolved = _resolve_columns(cols)
+            bt_col = resolved.get("bill_type") if resolved else None
+            if not bt_col:
+                return []
+            rows = conn.execute(f'SELECT DISTINCT "{bt_col}" FROM "{tbl_name}" WHERE "{bt_col}" IS NOT NULL AND TRIM("{bt_col}") != \'\' ORDER BY "{bt_col}"').fetchall()
+            return sorted([str(r[0]).strip() for r in rows if str(r[0]).strip()])
         except Exception as e:
             return {"error": str(e)}
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     # ── POL Downloader Operations ─────────────────────────────────────────
     def get_treasury_list(self):

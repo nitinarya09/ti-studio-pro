@@ -32,3 +32,8 @@ logs/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Private keys & user registries
+*.ppk
+infrastructure/users_registry.json
+

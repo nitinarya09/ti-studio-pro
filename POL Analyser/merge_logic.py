@@ -422,18 +422,25 @@ def get_cached_df(db_name, table_name, force_reload=False, apply_exclusions=True
         has_cached_mh = 'Major_Head' in entry["raw"].columns
         has_cached_ddo = 'DDO_Code' in entry["raw"].columns and 'DDO_Name' in entry["raw"].columns
         if (not has_cached_vlc or not has_cached_mh or not has_cached_ddo) and os.path.exists(target_db):
+            _chk_conn = None
             try:
-                with sqlite3.connect(target_db, timeout=30.0) as _chk_conn:
-                    _cur = _chk_conn.cursor()
-                    _cur.execute(f'PRAGMA table_info("{table_name}")')
-                    _disk_cols = [r[1] for r in _cur.fetchall()]
-                    _disk_has_vlc = any('VLC' in str(c).upper() or str(c).upper() == 'DHCD' for c in _disk_cols)
-                    _disk_has_mh = 'Major_Head' in _disk_cols
-                    _disk_has_ddo = 'DDO_Code' in _disk_cols and 'DDO_Name' in _disk_cols
-                    if (_disk_has_vlc and not has_cached_vlc) or (_disk_has_mh and not has_cached_mh) or (_disk_has_ddo and not has_cached_ddo):
-                        force_reload = True
+                _chk_conn = sqlite3.connect(target_db, timeout=30.0)
+                _cur = _chk_conn.cursor()
+                _cur.execute(f'PRAGMA table_info("{table_name}")')
+                _disk_cols = [r[1] for r in _cur.fetchall()]
+                _disk_has_vlc = any('VLC' in str(c).upper() or str(c).upper() == 'DHCD' for c in _disk_cols)
+                _disk_has_mh = 'Major_Head' in _disk_cols
+                _disk_has_ddo = 'DDO_Code' in _disk_cols and 'DDO_Name' in _disk_cols
+                if (_disk_has_vlc and not has_cached_vlc) or (_disk_has_mh and not has_cached_mh) or (_disk_has_ddo and not has_cached_ddo):
+                    force_reload = True
             except Exception:
                 pass
+            finally:
+                if _chk_conn is not None:
+                    try:
+                        _chk_conn.close()
+                    except Exception:
+                        pass
 
     if entry["raw"] is None or force_reload:
         if not os.path.exists(target_db):
@@ -1204,18 +1211,14 @@ def merge_and_save_to_sql(file_paths, progress_callback=None, cancel_callback=No
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
         conn.close()
 
-        # Atomically replace the live database with the freshly built one.
-        for old_side in (target_db + "-wal", target_db + "-shm", target_db + "-journal"):
-            if os.path.exists(old_side):
-                try:
-                    os.remove(old_side)
-                except Exception:
-                    pass
-        os.replace(tmp_db_path, target_db)
-
-        # Invalidate in-memory caches specifically for this database
+        # Release cached references and run GC BEFORE replacing target_db so Windows
+        # does not fail os.replace() with WinError 5 from lingering SQLite handles.
         clear_memory_caches(target_db)
         gc.collect()
+
+        # Atomically replace the live database with retry/backoff (guards against brief
+        # Windows Defender / Antivirus scan locks or lingering reader handles).
+        _atomic_replace_db(tmp_db_path, target_db)
 
         _safe_progress(progress_callback, 100, "Database successfully loaded!")
         return total_rows, preview_df, skipped_files
@@ -1237,11 +1240,65 @@ def merge_and_save_to_sql(file_paths, progress_callback=None, cancel_callback=No
 
 
 
+def _atomic_replace_db(tmp_db_path, target_db, max_attempts=10):
+    """
+    Atomically swaps tmp_db_path into target_db with Windows-safe cleanup and retries.
+    Handles brief WinError 5 (Access Denied) / WinError 32 (Sharing Violation) caused by
+    Windows Defender scans, read-only flags, or lingering SQLite handles.
+    """
+    import gc
+    import stat
+    import time
+
+    def _clear_readonly(p):
+        try:
+            if os.path.exists(p):
+                mode = os.stat(p).st_mode
+                if not (mode & stat.S_IWRITE):
+                    os.chmod(p, mode | stat.S_IWRITE)
+        except Exception:
+            pass
+
+    for side in (target_db, target_db + "-wal", target_db + "-shm", target_db + "-journal", tmp_db_path):
+        _clear_readonly(side)
+
+    for old_side in (target_db + "-wal", target_db + "-shm", target_db + "-journal"):
+        if os.path.exists(old_side):
+            try:
+                os.remove(old_side)
+            except Exception:
+                pass
+
+    last_err = None
+    for attempt in range(max_attempts):
+        try:
+            os.replace(tmp_db_path, target_db)
+            return
+        except OSError as e:
+            last_err = e
+            winerr = getattr(e, "winerror", None)
+            if not isinstance(e, PermissionError) and winerr not in (5, 32):
+                raise
+            if attempt >= max_attempts - 1:
+                break
+            _clear_readonly(target_db)
+            _clear_readonly(tmp_db_path)
+            gc.collect()
+            delay = min(1.5, 0.25 * (attempt + 1))
+            time.sleep(delay)
+
+    raise PermissionError(
+        f"{last_err}. Another process (such as a leftover TI_Studio_Pro.exe, antivirus scan, "
+        f"or DB viewer) may be locking '{target_db}'. Close other instances and try merging again."
+    ) from last_err
+
+
 def get_database_info(db_name=None):
     """Returns row-count and column info for the current database."""
     target_db = db_name or DB_NAME
     if not target_db or not os.path.exists(target_db) or os.path.getsize(target_db) < 4096:
         return None
+    conn = None
     try:
         conn = sqlite3.connect(f"file:{os.path.abspath(target_db)}?mode=ro", uri=True, timeout=5.0)
         cursor = conn.cursor()
@@ -1263,12 +1320,16 @@ def get_database_info(db_name=None):
             row_count = cursor.fetchone()[0]
             cursor.execute(f'PRAGMA table_info("{target_tbl}")')
             columns = [row[1] for row in cursor.fetchall()]
-            conn.close()
             return {"row_count": row_count, "columns": columns}
-        conn.close()
         return None
     except Exception:
         return None
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def format_indian_currency(number):

@@ -194,7 +194,7 @@ class UpdateService:
                 config.get("latest_version")
                 or config.get("version")
             )
-            update_url = sanitize_update_url(config.get("update_url"))
+            update_url = sanitize_update_url(config.get("update_url") or config.get("setup_url"))
             release_notes = (
                 config.get("release_notes")
                 or "A new version of TI Studio Pro is available with improvements and fixes."
@@ -222,10 +222,23 @@ class UpdateService:
             latest_tuple = parse_version(latest_ver_str)
 
             is_newer = latest_tuple > current_tuple
+            last_sha = ""
+            if hasattr(self.api, "_settings") and isinstance(self.api._settings, dict):
+                last_sha = str(self.api._settings.get("last_update_sha256") or "").strip().lower()
+            same_version_rebuild = bool(
+                not is_newer
+                and latest_tuple == current_tuple
+                and update_url
+                and expected_sha
+                and last_sha
+                and expected_sha != last_sha
+            )
 
             return {
                 "status": "ok",
                 "update_available": is_newer,
+                "same_version_rebuild": same_version_rebuild,
+                "can_reinstall": bool(update_url),
                 "current_version": APP_VERSION,
                 "latest_version": str(latest_ver_str),
                 "update_url": update_url or "",
@@ -249,10 +262,13 @@ class UpdateService:
             }
 
     def download_and_install_update(self, update_url=None, expected_sha256=None,
-                                    require_signature=None, signer_thumbprint=None):
+                                    require_signature=None, signer_thumbprint=None, force=False):
         """
-        Starts an asynchronous background download of the patch/setup installer.
+        Starts an asynchronous background download of the setup/update installer.
         Emits progress directly into the web frontend via `onUpdateDownloadProgress`.
+
+        When `force=True` (Reinstall / Repair Latest Build), allows downloading the
+        published installer even when `latest_version == current_version`.
 
         Verification metadata (SHA-256 / signer thumbprint) is read from the update
         descriptor when the caller does not supply it. A downloaded package is never
@@ -267,7 +283,8 @@ class UpdateService:
         if not update_url or not expected_sha256:
             check_res = self.check_for_updates(manual=True)
             if not update_url:
-                if not check_res.get("update_available") or not check_res.get("update_url"):
+                allowed = bool(check_res.get("update_available") or check_res.get("same_version_rebuild") or force)
+                if not allowed or not check_res.get("update_url"):
                     return {"status": "error", "message": "No update package URL found."}
                 update_url = check_res.get("update_url")
             # Only trust the descriptor's hash when it describes the same package.
@@ -365,7 +382,7 @@ class UpdateService:
 
             with resp:
                 total_size = int(resp.info().get('Content-Length', 0))
-                filename = os.path.basename(urlparse(update_url).path) or "TI_Studio_Pro_Patch_Setup.exe"
+                filename = os.path.basename(urlparse(update_url).path) or f"TI_Studio_Pro_Setup_v{APP_VERSION}.exe"
                 filename = re.sub(r'[^A-Za-z0-9._-]', '_', filename)
                 if not filename.lower().endswith('.exe'):
                     filename += ".exe"
@@ -447,6 +464,15 @@ class UpdateService:
             if not sha_verified and not sig_verified:
                 _reject("no verified SHA-256 checksum or valid digital signature was available for the update package.")
                 return
+
+            # Persist verified build digest so future same-version rebuilds are detected automatically.
+            if actual_sha and hasattr(self.api, "_settings") and isinstance(self.api._settings, dict):
+                try:
+                    self.api._settings["last_update_sha256"] = actual_sha.lower()
+                    if hasattr(self.api, "workspace") and hasattr(self.api.workspace, "save_settings"):
+                        self.api.workspace.save_settings(self.api._settings)
+                except Exception:
+                    pass
 
             self._download_in_progress = False
             self._emit_progress(100, "Download complete. Starting updater...", completed=True)
